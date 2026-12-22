@@ -1,0 +1,108 @@
+enum Role {
+  FAN
+  ADMIN
+}
+
+/// User model
+model User {
+  id        String   @id @default(uuid())
+  name      String?
+  email     String   @unique
+  passwordHash String
+  role      Role     @default(FAN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  predictions Prediction[]
+  chatMessages ChatMessage[]
+}
+
+/// Match model
+model Match {
+  id            String   @id @default(uuid())
+  title         String
+  teamA         String
+  teamB         String
+  status        String     @default("scheduled")
+  venue         String?
+  currentInnings String?    @default("1")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  balls     Ball[]
+  predictions Prediction[]
+  commentaries Commentary[]
+  chatMessages ChatMessage[]
+}
+
+/// Ball model
+model Ball {
+  id          String   @id @default(uuid())
+  matchId     String
+  seq         Int
+  innings     Int
+  overNumber  Int
+  ballNumber  Int
+  batter      String?
+  bowler      String?
+  runs        Int
+  extras      Int      @default(0)
+  wickets     Int      @default(0)
+  eventType   String?
+  createdAt   DateTime @default(now())
+
+  match       Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  commentaries Commentary[]
+  @@unique([matchId, seq])
+}
+
+/// Prediction model
+model Prediction {
+  id          String   @id @default(uuid())
+  userId      String
+  matchId     String
+  innings     Int
+  overNumber  Int
+  bucket      String
+  points      Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match       Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, matchId, innings, overNumber])
+}
+
+/// ChatMessage model
+model ChatMessage {
+  id          String   @id @default(uuid())
+  userId      String
+  matchId     String
+  text        String
+  moderationStatus String @default("pending")
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match       Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+}
+
+/// Commentary model
+model Commentary {
+  id          String   @id @default(uuid())
+  matchId     String
+  ballId      String?
+  text        String
+  createdAt   DateTime @default(now())
+
+  match       Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  ball        Ball?    @relation(fields: [ballId], references: [id], onDelete: Cascade)
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

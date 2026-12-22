@@ -1,4 +1,9 @@
 {
+  "overrides": {
+    "next": {
+      "postcss": "8.5.35"
+    }
+  },
   "name": "krikbuzz-live",
   "version": "0.1.0",
   "private": true,
@@ -16,7 +21,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "npm run test -w @krikbuzz/server"
+    "test": "npm run test -w @krikbuzz/server",
+    "seed": "npm run seed -w @krikbuzz/server"
   },
   "devDependencies": {
     "@eslint/js": "^9.19.0",
