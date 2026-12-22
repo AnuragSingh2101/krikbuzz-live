@@ -5,7 +5,7 @@
     "moduleResolution": "NodeNext",
     "outDir": "./dist",
     "rootDir": "./src",
-    "types": ["node", "prisma"]
+    "types": ["node"]
   },
   "include": ["src/**/*.ts"]
 }

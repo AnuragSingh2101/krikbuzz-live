@@ -1,9 +1,7 @@
 import jwt from "jsonwebtoken";
-import { PrismaClient } from "../generated/prisma/client";
-import { env } from "../env";
 import { type Request, type Response, type NextFunction } from "express";
-
-const prisma = new PrismaClient();
+import { prisma } from "../db.js";
+import { env } from "../env.js";
 
 export interface AuthenticatedUser {
   id: string;
@@ -12,16 +10,16 @@ export interface AuthenticatedUser {
   role: "FAN" | "ADMIN";
 }
 
+export type RequestWithUser = Request & {
+  user?: AuthenticatedUser;
+};
+
 /**
  * Reads the Authorization header, verifies the JWT,
  * and attaches the authenticated user to `req.user`.
  * Returns HTTP 401 if missing/invalid.
  */
-export function authenticate(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void {
+export function authenticate(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -42,7 +40,6 @@ export function authenticate(
       role: string;
     };
 
-    // Load user from database
     prisma.user
       .findUnique({
         where: { id: decoded.userId },
@@ -66,7 +63,7 @@ export function authenticate(
       .catch(() => {
         res.status(401).json({ error: "Invalid or expired token" });
       });
-  } catch (error) {
+  } catch {
     res.status(401).json({ error: "Invalid or expired token" });
   }
 }
@@ -75,14 +72,11 @@ export function authenticate(
  * Middleware that requires the user to have a specific role.
  * Unauthenticated requests return 401.
  * Authenticated users with insufficient permissions return 403.
- *
- * @param requiredRole - The required role (e.g. "ADMIN")
  */
 export function requireRole(
   requiredRole: "FAN" | "ADMIN"
 ): (req: Request, res: Response, next: NextFunction) => void {
   return (req: Request, res: Response, next: NextFunction) => {
-    // First, ensure user is authenticated
     if (!req.user) {
       res.status(401).json({ error: "Unauthorized" });
       return;

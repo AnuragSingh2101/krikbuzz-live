@@ -4,6 +4,8 @@ import type { HealthResponse } from "@krikbuzz/shared";
 import { env } from "./env.js";
 import authRouter from "./routes/auth.routes.js";
 import { authenticate } from "./middleware/auth.middleware.js";
+import matchRouter from "./routes/match.routes.js";
+import ballRouter from "./routes/ball.routes.js";
 
 /**
  * Builds and configures the Express application.
@@ -36,6 +38,12 @@ export function createApp(): Express {
 
   // Auth routes
   app.use("/api/auth", authRouter);
+
+  // Match routes
+  app.use("/api/matches", matchRouter);
+
+  // Ball routes
+  app.use("/api/matches", ballRouter);
 
   // Protected: current user
   app.get("/api/auth/me", authenticate, (_req: Request, res: Response) => {
