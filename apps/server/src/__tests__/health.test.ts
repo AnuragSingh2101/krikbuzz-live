@@ -24,7 +24,7 @@ describe("GET /api/health", () => {
     });
   });
 
-  it("returns HTTP 200 and exactly {\"status\":\"ok\"}", async () => {
+  it('returns HTTP 200 and exactly {"status":"ok"}', async () => {
     const response = await fetch(`${baseUrl}/api/health`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /application\/json/);

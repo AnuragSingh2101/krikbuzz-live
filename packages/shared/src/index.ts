@@ -22,7 +22,7 @@ export interface TeamScoreSummary {
 
 /**
  * Lightweight match card representation.
- * Used for demo placeholders in Phase 1 and match listings later.
+ * Used for demo placeholders and match listings.
  */
 export interface MatchSummary {
   id: string;

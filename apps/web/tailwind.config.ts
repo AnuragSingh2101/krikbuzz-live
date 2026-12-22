@@ -17,9 +17,6 @@ const config: Config = {
           600: "#059669",
         },
       },
-      fontFamily: {
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
-      },
     },
   },
   plugins: [],

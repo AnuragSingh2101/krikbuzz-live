@@ -1,15 +1,8 @@
 import type { MatchSummary } from "@krikbuzz/shared";
-import {
-  Activity,
-  MapPin,
-  MessageSquare,
-  Radio,
-  Sparkles,
-  Trophy,
-} from "lucide-react";
+import { Activity, MapPin, MessageSquare, Radio, Sparkles, Trophy } from "lucide-react";
 import { env } from "@/lib/env";
 
-// Static placeholder match strictly for Phase 1 visual layout.
+// Static placeholder match for the initial landing page layout.
 const DEMO_MATCH: MatchSummary = {
   id: "demo-ind-aus-t20",
   series: "Krikbuzz Challenge Cup · 1st T20I",
@@ -89,7 +82,7 @@ export default function HomePage() {
 
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-pitch-900 px-3 py-1 text-xs font-medium text-slate-300">
             <span className="h-1.5 w-1.5 rounded-full bg-turf-400" />
-            Phase 1 · Foundation
+            Preview Build
           </span>
         </div>
       </header>
@@ -99,11 +92,10 @@ export default function HomePage() {
         <section className="grid items-center gap-8 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <p className="inline-flex items-center gap-2 rounded-full border border-turf-500/25 bg-turf-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-turf-400">
-              Day 1 · Setup Complete
+              Real-Time Cricket
             </p>
             <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-5xl sm:leading-[1.1]">
-              Every ball, every call,{" "}
-              <span className="text-turf-400">under one scoreboard.</span>
+              Every ball, every call, <span className="text-turf-400">under one scoreboard.</span>
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300">
               Krikbuzz Live is a mobile-first real-time cricket match centre being built across a
@@ -197,9 +189,7 @@ export default function HomePage() {
               <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
                 Coming Next in the Match Centre
               </h2>
-              <p className="mt-1 text-sm text-slate-400">
-                Planned modules for subsequent phases of the five-day build.
-              </p>
+              <p className="mt-1 text-sm text-slate-400">Planned modules for the match centre.</p>
             </div>
           </div>
 
@@ -233,7 +223,7 @@ export default function HomePage() {
       <footer className="border-t border-slate-800/70 py-6">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
           <p>Krikbuzz Live · Five-Day Full-Stack Developer Challenge</p>
-          <p>Day 1, Phase 1 — Monorepo &amp; Initial Shell</p>
+          <p>Next.js · Express · TypeScript</p>
         </div>
       </footer>
     </div>

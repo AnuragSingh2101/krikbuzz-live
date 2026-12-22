@@ -23,7 +23,6 @@ export function createApp(): Express {
     res.json({
       name: "Krikbuzz Live API",
       version: "0.1.0",
-      phase: "Day 1 - Phase 1",
       health: "/api/health",
     });
   });
