@@ -1,0 +1,35 @@
+{
+  "name": "krikbuzz-live",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Real-time cricket match centre — npm workspaces monorepo",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n \"web,server\" -c \"cyan,green\" \"npm run dev -w @krikbuzz/web\" \"npm run dev -w @krikbuzz/server\"",
+    "dev:web": "npm run dev -w @krikbuzz/web",
+    "dev:server": "npm run dev -w @krikbuzz/server",
+    "build": "npm run build -w @krikbuzz/shared && npm run build -w @krikbuzz/server && npm run build -w @krikbuzz/web",
+    "typecheck": "npm run typecheck -w @krikbuzz/shared && npm run typecheck -w @krikbuzz/server && npm run typecheck -w @krikbuzz/web",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test -w @krikbuzz/server"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.19.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.19.0",
+    "eslint-config-prettier": "^10.0.1",
+    "globals": "^15.14.0",
+    "prettier": "^3.5.0",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.22.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
