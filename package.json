@@ -22,7 +22,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test -w @krikbuzz/server",
-    "seed": "npm run seed -w @krikbuzz/server"
+    "seed": "npm run seed -w @krikbuzz/server",
+    "studio": "prisma studio --config=apps/server/prisma7.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.19.0",
