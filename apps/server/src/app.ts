@@ -2,6 +2,8 @@ import express, { type Express, type Request, type Response } from "express";
 import cors from "cors";
 import type { HealthResponse } from "@krikbuzz/shared";
 import { env } from "./env.js";
+import authRouter from "./routes/auth.routes.js";
+import { authenticate } from "./middleware/auth.middleware.js";
 
 /**
  * Builds and configures the Express application.
@@ -30,6 +32,22 @@ export function createApp(): Express {
   // Health check endpoint — must return exactly {"status":"ok"}.
   app.get("/api/health", (_req: Request, res: Response<HealthResponse>) => {
     res.status(200).json({ status: "ok" });
+  });
+
+  // Auth routes
+  app.use("/api/auth", authRouter);
+
+  // Protected: current user
+  app.get("/api/auth/me", authenticate, (_req: Request, res: Response) => {
+    const { user } = _req as Request & { user?: { id: string; name: string; email: string; role: string } };
+    res.json({
+      user: {
+        id: user!.id,
+        name: user!.name,
+        email: user!.email,
+        role: user!.role,
+      },
+    });
   });
 
   return app;
