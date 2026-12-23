@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
-import "./globals.css";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { Activity } from "lucide-react";
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Krikbuzz Live — Real-Time Cricket Match Centre",
@@ -9,31 +10,15 @@ export const metadata: Metadata = {
     "Mobile-first cricket match centre with live scores, ball-by-ball commentary, predictions, leaderboard, fan chat, and AI match assistance.",
 };
 
-const NAV_LINKS = [
-  { href: "/", label: "Home", desc: "Live matches and scoreboard" },
-  { href: "/matches", label: "Matches", desc: "All match listings" },
-  { href: "/predictions", label: "Predictions", desc: "Upcoming matches and predictions" },
-  { href: "/leaderboard", label: "Leaderboard", desc: "Fan rankings and points" },
-];
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen font-sans antialiased">
-        <nav
-          className="sticky top-0 z-20 border-b border-slate-800/80 bg-pitch-950/85 backdrop-blur-md"
-        >
-          <div className="mx-auto max-w-7xl h-16 flex items-center justify-between px-4 sm:px-6">
-            <div className="flex items-center gap-2">
+      <body className="min-h-screen bg-pitch-950 font-sans antialiased text-slate-100">
+        <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-pitch-950/85 backdrop-blur-md">
+          <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+            <Link href="/" className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-turf-500/15 text-turf-400 ring-1 ring-turf-500/30">
-                <svg
-                  className="h-5 w-5"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M12 3v11M18 9l-6 6-6-6M6 9l6 6 6-6" />
-                </svg>
+                <Activity className="h-5 w-5" />
               </span>
               <div className="leading-tight">
                 <span className="block text-base font-bold tracking-tight text-white">
@@ -43,25 +28,35 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                   Match Centre
                 </span>
               </div>
-            </div>
+            </Link>
 
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-pitch-900 px-3 py-1 text-xs font-medium text-slate-300">
+            <nav className="flex items-center gap-4 text-sm">
+              <Link
+                href="/"
+                className="font-medium text-slate-300 transition-colors hover:text-white"
+              >
+                Home
+              </Link>
+              <Link
+                href="/matches"
+                className="font-medium text-slate-300 transition-colors hover:text-white"
+              >
+                Matches
+              </Link>
+              <span className="hidden items-center gap-1.5 rounded-full border border-slate-700/80 bg-pitch-900 px-3 py-1 text-xs font-medium text-slate-300 sm:inline-flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-turf-400" />
                 Preview Build
               </span>
-            </div>
+            </nav>
           </div>
-        </nav>
+        </header>
 
-        <main className="mx-auto max-w-7xl px-4 pb-12 pt-16 sm:px-6 sm:pt-10">
+        <main className="relative mx-auto max-w-5xl px-4 pb-16 pt-10 sm:px-6 sm:pt-14">
           {children}
         </main>
 
-        <footer
-          className="border-t border-slate-800/70 py-6 bg-pitch-950/80"
-        >
-          <div className="mx-auto max-w-7xl flex flex-col items-center justify-between gap-2 px-4 sm:flex-row sm:px-6 text-xs text-slate-500">
+        <footer className="border-t border-slate-800/70 bg-pitch-950/80 py-6">
+          <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
             <p>Krikbuzz Live · Five-Day Full-Stack Developer Challenge</p>
             <p>Next.js · Express · TypeScript</p>
           </div>
