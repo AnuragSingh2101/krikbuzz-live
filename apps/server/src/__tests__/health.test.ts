@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import { after, before, describe, it } from "node:test";
-import { createApp } from "../app.js";
+
+// Ensure required env vars have safe test defaults before importing app.ts.
+process.env.JWT_SECRET = process.env.JWT_SECRET || "test-jwt-secret";
+process.env.DATABASE_URL =
+  process.env.DATABASE_URL || "postgresql://test:test@127.0.0.1:5432/test";
 
 describe("GET /api/health", () => {
   let server: http.Server;
   let baseUrl = "";
 
   before(async () => {
+    const { createApp } = await import("../app.js");
     const app = createApp();
     server = http.createServer(app);
     await new Promise<void>((resolve) => {
