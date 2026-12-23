@@ -1,0 +1,1 @@
+type "C:\Users\hp\OneDrive\Desktop\Krikbuzz Live\apps\server\tsconfig.json"

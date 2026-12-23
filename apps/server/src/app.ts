@@ -7,6 +7,7 @@ import { authenticate } from "./middleware/auth.middleware.js";
 import matchRouter from "./routes/match.routes.js";
 import ballRouter from "./routes/ball.routes.js";
 import predictionRouter from "./routes/prediction.routes.js";
+import chatRouter from "./routes/chat.routes.js";
 
 /**
  * Builds and configures the Express application.
@@ -45,6 +46,9 @@ export function createApp(): Express {
 
   // Prediction routes
   app.use("/api/matches", predictionRouter);
+
+  // Chat routes
+  app.use("/api/matches", chatRouter);
 
   // Ball routes
   app.use("/api/matches", ballRouter);
