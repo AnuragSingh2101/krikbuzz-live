@@ -33,25 +33,25 @@ const UPCOMING_FEATURES = [
     icon: Radio,
     title: "Ball-by-Ball Commentary",
     description: "Real-time over timeline, wicket alerts, and momentum shifts via live updates.",
-    badge: "Planned",
+    badge: "Live",
   },
   {
     icon: Trophy,
     title: "Predictions & Leaderboard",
     description: "Call the next over, earn points on every outcome, and climb the match rankings.",
-    badge: "Planned",
+    badge: "Live",
   },
   {
     icon: MessageSquare,
     title: "Fan Chat",
     description: "Fast match-day banter alongside fellow supporters in a dedicated live room.",
-    badge: "Planned",
+    badge: "Live",
   },
   {
     icon: Sparkles,
     title: "AI Match Assistant",
     description: "Ask tactical questions, check phase stats, and get crisp innings summaries.",
-    badge: "Planned",
+    badge: "Live",
   },
 ];
 
@@ -176,15 +176,16 @@ export default function HomePage() {
           {UPCOMING_FEATURES.map((feature) => {
             const Icon = feature.icon;
             return (
-              <div
+              <Link
                 key={feature.title}
-                className="rounded-xl border border-slate-800/90 bg-pitch-900/70 p-5 transition-colors hover:border-slate-700"
+                href="/matches"
+                className="rounded-xl border border-slate-800/90 bg-pitch-900/70 p-5 transition-colors hover:border-turf-500/40 hover:bg-pitch-900"
               >
                 <div className="flex items-center justify-between">
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-turf-500/10 text-turf-400">
                     <Icon className="h-5 w-5" />
                   </span>
-                  <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[11px] font-medium text-slate-400">
+                  <span className="rounded-full border border-turf-500/30 bg-turf-500/10 px-2 py-0.5 text-[11px] font-medium text-turf-400">
                     {feature.badge}
                   </span>
                 </div>
@@ -192,7 +193,7 @@ export default function HomePage() {
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
                   {feature.description}
                 </p>
-              </div>
+              </Link>
             );
           })}
         </div>

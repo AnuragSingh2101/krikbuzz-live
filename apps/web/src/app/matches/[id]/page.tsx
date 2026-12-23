@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, ArrowLeft, Loader2, MapPin, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2, MapPin, RefreshCw, Wifi } from "lucide-react";
 import { AiAssistantPanel } from "@/components/AiAssistantPanel";
 import { ChatPanel } from "@/components/ChatPanel";
 import { LeaderboardPanel } from "@/components/LeaderboardPanel";
@@ -37,15 +37,50 @@ interface ScorecardResponse {
   innings: InningsScorecard[];
 }
 
+interface BallItem {
+  id: string;
+  seq: number;
+  overNumber: number;
+  ballNumber: number;
+  runs: number;
+  wickets: number;
+  eventType: string | null;
+  legalDelivery: boolean;
+}
+
+function formatBallBadge(ball: BallItem): { label: string; className: string } {
+  if (ball.wickets > 0 || ball.eventType === "wicket") {
+    return { label: "W", className: "bg-red-500/20 text-red-400 border-red-500/40" };
+  }
+  if (ball.eventType === "wide") {
+    return { label: "Wd", className: "bg-amber-500/20 text-amber-300 border-amber-500/40" };
+  }
+  if (ball.eventType === "no-ball") {
+    return { label: "Nb", className: "bg-amber-500/20 text-amber-300 border-amber-500/40" };
+  }
+  if (ball.runs === 6) {
+    return { label: "6", className: "bg-turf-500/25 text-turf-300 border-turf-500/50" };
+  }
+  if (ball.runs === 4) {
+    return { label: "4", className: "bg-sky-500/20 text-sky-300 border-sky-500/40" };
+  }
+  if (ball.runs === 0) {
+    return { label: "•", className: "bg-slate-800 text-slate-300 border-slate-700" };
+  }
+  return { label: String(ball.runs), className: "bg-slate-800/80 text-white border-slate-700" };
+}
+
 export default function MatchDetailPage() {
   const params = useParams<{ id: string }>();
   const matchId = params.id;
 
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [scorecard, setScorecard] = useState<ScorecardResponse | null>(null);
+  const [recentBalls, setRecentBalls] = useState<BallItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [wsConnected, setWsConnected] = useState(false);
   const [authToken, setAuthToken] = useState<string | undefined>(undefined);
   const [currentUserId, setCurrentUserId] = useState<string | undefined>(undefined);
 
@@ -79,12 +114,22 @@ export default function MatchDetailPage() {
       const matchData = (await matchRes.json()) as MatchDetail;
       setMatch(matchData);
 
-      const scRes = await fetch(`${env.NEXT_PUBLIC_API_URL}/api/matches/${matchId}/scorecard`);
+      const [scRes, ballsRes] = await Promise.all([
+        fetch(`${env.NEXT_PUBLIC_API_URL}/api/matches/${matchId}/scorecard`),
+        fetch(`${env.NEXT_PUBLIC_API_URL}/api/matches/${matchId}/balls?since=0&limit=100`),
+      ]);
+
       if (scRes.ok) {
         const scData = (await scRes.json()) as ScorecardResponse;
         setScorecard(scData);
       } else {
         setScorecard(null);
+      }
+
+      if (ballsRes.ok) {
+        const ballsData = (await ballsRes.json()) as { balls?: BallItem[] };
+        const allBalls = Array.isArray(ballsData.balls) ? ballsData.balls : [];
+        setRecentBalls(allBalls.slice(-12));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load match");
@@ -97,6 +142,32 @@ export default function MatchDetailPage() {
     void loadData();
   }, [loadData]);
 
+  // Real-time WebSocket updates for ball events and prediction scoring.
+  useEffect(() => {
+    if (!matchId) return;
+    const wsBase = env.NEXT_PUBLIC_API_URL.replace(/^http/, "ws");
+    const socket = new WebSocket(`${wsBase}/ws?matchId=${encodeURIComponent(matchId)}`);
+
+    socket.onopen = () => setWsConnected(true);
+    socket.onclose = () => setWsConnected(false);
+    socket.onerror = () => setWsConnected(false);
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(String(event.data)) as { type?: string };
+        if (data.type === "ball" || data.type === "prediction_scored") {
+          void loadData();
+          setRefreshKey((k) => k + 1);
+        }
+      } catch {
+        // Ignore non-JSON frames.
+      }
+    };
+
+    return () => {
+      socket.close();
+    };
+  }, [matchId, loadData]);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -108,18 +179,31 @@ export default function MatchDetailPage() {
           Back to Matches
         </Link>
 
-        <button
-          type="button"
-          onClick={() => {
-            void loadData();
-            setRefreshKey((k) => k + 1);
-          }}
-          disabled={isLoading}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-700/80 bg-pitch-900 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-pitch-800 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+              wsConnected
+                ? "border-turf-500/30 bg-turf-500/10 text-turf-400"
+                : "border-slate-800 bg-pitch-900 text-slate-400"
+            }`}
+          >
+            <Wifi className="h-3 w-3" />
+            {wsConnected ? "Live WS" : "Offline"}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => {
+              void loadData();
+              setRefreshKey((k) => k + 1);
+            }}
+            disabled={isLoading}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700/80 bg-pitch-900 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-pitch-800 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {isLoading && (
@@ -189,6 +273,28 @@ export default function MatchDetailPage() {
               <p className="rounded-xl border border-slate-800 bg-pitch-900/50 p-5 text-sm text-slate-400">
                 No ball-by-ball scorecard data recorded for this match yet.
               </p>
+            )}
+
+            {recentBalls.length > 0 && (
+              <div className="rounded-xl border border-slate-800 bg-pitch-900/60 p-4">
+                <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Recent Deliveries
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {recentBalls.map((ball) => {
+                    const badge = formatBallBadge(ball);
+                    return (
+                      <span
+                        key={ball.id}
+                        title={`Over ${ball.overNumber}.${ball.ballNumber} — ${ball.runs} run(s)`}
+                        className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full border px-2 text-xs font-bold tabular-nums ${badge.className}`}
+                      >
+                        {badge.label}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </section>
 

@@ -1,1 +1,0 @@
-type "C:\Users\hp\OneDrive\Desktop\Krikbuzz Live\tsconfig.base.json"
