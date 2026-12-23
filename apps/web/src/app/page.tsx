@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { MatchSummary } from "@krikbuzz/shared";
 import { MapPin, MessageSquare, Radio, Sparkles, Trophy } from "lucide-react";
 import { env } from "@/lib/env";
@@ -78,12 +79,15 @@ export default function HomePage() {
             live data layer.
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3 text-xs text-slate-400">
-            <span className="rounded-md border border-slate-800 bg-pitch-900 px-2.5 py-1.5 font-mono">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <Link
+              href="/matches"
+              className="inline-flex items-center gap-2 rounded-lg bg-turf-500 px-4 py-2.5 text-sm font-semibold text-pitch-950 transition-colors hover:bg-turf-400"
+            >
+              Open Live Matches →
+            </Link>
+            <span className="rounded-md border border-slate-800 bg-pitch-900 px-2.5 py-1.5 font-mono text-xs text-slate-400">
               API: {env.NEXT_PUBLIC_API_URL}
-            </span>
-            <span className="rounded-md border border-slate-800 bg-pitch-900 px-2.5 py-1.5">
-              Next.js · Express · TypeScript
             </span>
           </div>
         </div>

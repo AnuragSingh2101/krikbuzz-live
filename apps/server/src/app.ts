@@ -8,6 +8,7 @@ import matchRouter from "./routes/match.routes.js";
 import ballRouter from "./routes/ball.routes.js";
 import predictionRouter from "./routes/prediction.routes.js";
 import chatRouter from "./routes/chat.routes.js";
+import aiRouter from "./routes/ai.routes.js";
 
 /**
  * Builds and configures the Express application.
@@ -49,6 +50,9 @@ export function createApp(): Express {
 
   // Chat routes
   app.use("/api/matches", chatRouter);
+
+  // AI routes (commentary, Q&A, summaries)
+  app.use("/api/matches", aiRouter);
 
   // Ball routes
   app.use("/api/matches", ballRouter);

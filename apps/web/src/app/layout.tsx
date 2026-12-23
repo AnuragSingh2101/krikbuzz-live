@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Activity } from "lucide-react";
+import { AuthNav } from "@/components/AuthNav";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-pitch-950 font-sans antialiased text-slate-100">
+      <body className="min-h-screen bg-pitch-950 font-sans text-slate-100 antialiased">
         <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-pitch-950/85 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
             <Link href="/" className="flex items-center gap-2.5">
@@ -43,10 +44,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               >
                 Matches
               </Link>
-              <span className="hidden items-center gap-1.5 rounded-full border border-slate-700/80 bg-pitch-900 px-3 py-1 text-xs font-medium text-slate-300 sm:inline-flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-turf-400" />
-                Preview Build
-              </span>
+              <AuthNav />
             </nav>
           </div>
         </header>

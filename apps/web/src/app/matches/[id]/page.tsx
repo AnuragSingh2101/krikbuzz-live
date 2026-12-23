@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, ArrowLeft, Loader2, MapPin, RefreshCw } from "lucide-react";
+import { AiAssistantPanel } from "@/components/AiAssistantPanel";
+import { ChatPanel } from "@/components/ChatPanel";
 import { LeaderboardPanel } from "@/components/LeaderboardPanel";
 import { PredictionPanel } from "@/components/PredictionPanel";
-import { ChatPanel } from "@/components/ChatPanel";
 import { env } from "@/lib/env";
 
 interface MatchDetail {
@@ -45,6 +46,26 @@ export default function MatchDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [authToken, setAuthToken] = useState<string | undefined>(undefined);
+  const [currentUserId, setCurrentUserId] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    const syncAuth = () => {
+      try {
+        const token = localStorage.getItem("krikbuzz_token") ?? undefined;
+        const rawUser = localStorage.getItem("krikbuzz_user");
+        const parsed = rawUser ? (JSON.parse(rawUser) as { id?: string }) : undefined;
+        setAuthToken(token);
+        setCurrentUserId(parsed?.id);
+      } catch {
+        setAuthToken(undefined);
+        setCurrentUserId(undefined);
+      }
+    };
+    syncAuth();
+    window.addEventListener("krikbuzz-auth-change", syncAuth);
+    return () => window.removeEventListener("krikbuzz-auth-change", syncAuth);
+  }, []);
 
   const loadData = useCallback(async () => {
     if (!matchId) return;
@@ -171,46 +192,23 @@ export default function MatchDetailPage() {
             )}
           </section>
 
-          <section className="space-y-4">
-            <h2 className="text-lg font-bold tracking-tight text-white">Scorecard Summary</h2>
-            {scorecard && scorecard.innings.length > 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {scorecard.innings.map((inn) => {
-                  const overs = `${inn.legalOvers}.${inn.legalBalls % 6}`;
-                  return (
-                    <div
-                      key={inn.innings}
-                      className="rounded-xl border border-slate-800 bg-pitch-900/70 p-5"
-                    >
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                        Innings {inn.innings}
-                      </p>
-                      <p className="mt-2 text-3xl font-extrabold tabular-nums text-white">
-                        {inn.totalRuns}/{inn.totalWickets}
-                      </p>
-                      <div className="mt-2 flex items-center gap-4 text-xs text-slate-400">
-                        <span>Overs: {overs}</span>
-                        <span>Run Rate: {inn.runRate.toFixed(2)}</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="rounded-xl border border-slate-800 bg-pitch-900/50 p-5 text-sm text-slate-400">
-                No ball-by-ball scorecard data recorded for this match yet.
-              </p>
-            )}
-          </section>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <AiAssistantPanel matchId={match.id} authToken={authToken} />
+            <ChatPanel matchId={match.id} authToken={authToken} refreshKey={refreshKey} />
+          </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
             <PredictionPanel
               matchId={match.id}
+              authToken={authToken}
               refreshKey={refreshKey}
               onSubmitted={() => setRefreshKey((k) => k + 1)}
             />
-            <LeaderboardPanel matchId={match.id} refreshKey={refreshKey} />
-            <ChatPanel matchId={match.id} />
+            <LeaderboardPanel
+              matchId={match.id}
+              currentUserId={currentUserId}
+              refreshKey={refreshKey}
+            />
           </div>
         </>
       )}

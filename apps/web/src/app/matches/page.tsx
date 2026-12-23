@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, MapPin, RefreshCw, AlertCircle } from "lucide-react";
 import { env } from "@/lib/env";
@@ -105,9 +106,10 @@ export default function MatchesPage() {
                   : "bg-slate-800 text-slate-300 ring-1 ring-slate-700";
 
             return (
-              <article
+              <Link
                 key={match.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-800/80 bg-pitch-900/80 p-5 transition-colors hover:border-slate-700"
+                href={`/matches/${match.id}`}
+                className="flex flex-col justify-between rounded-2xl border border-slate-800/80 bg-pitch-900/80 p-5 transition-colors hover:border-turf-500/50 hover:bg-pitch-900"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -126,13 +128,14 @@ export default function MatchesPage() {
                   </div>
                 </div>
 
-                {match.venue && (
-                  <p className="mt-4 flex items-center gap-1.5 border-t border-slate-800/70 pt-3 text-xs text-slate-400">
+                <div className="mt-4 flex items-center justify-between border-t border-slate-800/70 pt-3 text-xs">
+                  <span className="flex items-center gap-1.5 text-slate-400">
                     <MapPin className="h-3.5 w-3.5 shrink-0" />
-                    {match.venue}
-                  </p>
-                )}
-              </article>
+                    {match.venue ?? "TBD"}
+                  </span>
+                  <span className="font-semibold text-turf-400">Open Match →</span>
+                </div>
+              </Link>
             );
           })}
         </div>
