@@ -1,46 +1,66 @@
 import type { Metadata } from "next";
+import { Inter, JetBrains_Mono, Manrope } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Activity } from "lucide-react";
 import { AuthNav } from "@/components/AuthNav";
 import "./globals.css";
 
+const manrope = Manrope({
+  subsets: ["latin"],
+  weight: ["700", "800"],
+  variable: "--font-manrope",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["500", "700"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Krikbuzz Live — Real-Time Cricket Match Centre",
   description:
-    "Mobile-first cricket match centre with live scores, ball-by-ball commentary, predictions, leaderboard, fan chat, and AI match assistance.",
+    "Editorial real-time cricket match centre with live scores, ball-by-ball commentary, predictions, leaderboard, fan chat, and Gemini AI match assistance.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-pitch-950 font-sans text-slate-100 antialiased">
-        <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-pitch-950/85 backdrop-blur-md">
-          <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-            <Link href="/" className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-turf-500/15 text-turf-400 ring-1 ring-turf-500/30">
-                <Activity className="h-5 w-5" />
+    <html
+      lang="en"
+      className={`dark ${manrope.variable} ${inter.variable} ${jetbrainsMono.variable}`}
+    >
+      <body className="min-h-screen bg-bg-primary font-sans text-text-primary antialiased">
+        <header className="sticky top-0 z-20 border-b border-border-subtle bg-bg-primary">
+          <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-16 sm:px-6 lg:px-10">
+            <Link href="/" className="flex shrink-0 items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-accent/15 text-accent">
+                <Activity className="h-4 w-4" />
               </span>
-              <div className="leading-tight">
-                <span className="block text-base font-bold tracking-tight text-white">
-                  Krikbuzz <span className="text-turf-400">Live</span>
-                </span>
-                <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                  Match Centre
-                </span>
-              </div>
+              <span className="font-display text-sm font-extrabold tracking-tight text-text-primary sm:text-base">
+                Krikbuzz <span className="text-accent">Live</span>
+              </span>
             </Link>
 
-            <nav className="flex items-center gap-4 text-sm">
+            <nav className="flex items-center gap-3 text-[13px] sm:gap-5">
               <Link
                 href="/"
-                className="font-medium text-slate-300 transition-colors hover:text-white"
+                className="inline-flex min-h-[44px] items-center font-medium text-text-secondary transition-colors duration-[160ms] hover:text-text-primary"
               >
                 Home
               </Link>
               <Link
                 href="/matches"
-                className="font-medium text-slate-300 transition-colors hover:text-white"
+                className="inline-flex min-h-[44px] items-center font-medium text-text-secondary transition-colors duration-[160ms] hover:text-text-primary"
               >
                 Matches
               </Link>
@@ -49,14 +69,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="relative mx-auto max-w-5xl px-4 pb-16 pt-10 sm:px-6 sm:pt-14">
+        <main className="mx-auto min-h-[calc(100vh-8rem)] max-w-[1440px] px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
           {children}
         </main>
 
-        <footer className="border-t border-slate-800/70 bg-pitch-950/80 py-6">
-          <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 text-xs text-slate-500 sm:flex-row sm:px-6">
-            <p>Krikbuzz Live · Five-Day Full-Stack Developer Challenge</p>
-            <p>Next.js · Express · TypeScript</p>
+        <footer className="border-t border-border-subtle bg-bg-primary py-6">
+          <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-2 px-4 text-xs text-text-muted sm:flex-row sm:px-6 lg:px-10">
+            <p>Krikbuzz Live · Real-Time Cricket Match Centre</p>
+            <p>Next.js · Express · Prisma · Gemini</p>
           </div>
         </footer>
       </body>

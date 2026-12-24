@@ -52,26 +52,28 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md">
-      <div className="rounded-2xl border border-slate-800 bg-pitch-900/90 p-6 shadow-xl">
-        <h1 className="text-2xl font-bold text-white">
-          {mode === "login" ? "Sign in to Krikbuzz Live" : "Create your fan account"}
+    <div className="mx-auto max-w-[400px] py-6">
+      <div className="rounded-[10px] border border-border-strong bg-bg-secondary p-6">
+        <h1 className="font-display text-[28px] font-extrabold tracking-tight text-text-primary">
+          {mode === "login" ? "Sign in" : "Create account"}
         </h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-text-secondary">
           {mode === "login"
-            ? "Sign in to submit over predictions, chat, and ask the AI assistant."
-            : "Join as a fan to compete on the leaderboard and chat live."}
+            ? "Access predictions, live fan chat, and Ask the Match AI."
+            : "Join as a fan to predict overs and climb the leaderboard."}
         </p>
 
-        <div className="mt-5 grid grid-cols-2 gap-2 rounded-lg bg-pitch-950 p-1">
+        <div className="mt-6 flex gap-6 border-b border-border-subtle">
           <button
             type="button"
             onClick={() => {
               setMode("login");
               setError(null);
             }}
-            className={`rounded-md py-1.5 text-xs font-semibold transition-colors ${
-              mode === "login" ? "bg-turf-500 text-pitch-950" : "text-slate-400 hover:text-white"
+            className={`min-h-[44px] border-b-2 text-sm font-medium transition-colors duration-[160ms] ${
+              mode === "login"
+                ? "border-accent text-text-primary"
+                : "border-transparent text-text-secondary hover:text-text-primary"
             }`}
           >
             Sign In
@@ -82,17 +84,19 @@ export default function LoginPage() {
               setMode("signup");
               setError(null);
             }}
-            className={`rounded-md py-1.5 text-xs font-semibold transition-colors ${
-              mode === "signup" ? "bg-turf-500 text-pitch-950" : "text-slate-400 hover:text-white"
+            className={`min-h-[44px] border-b-2 text-sm font-medium transition-colors duration-[160ms] ${
+              mode === "signup"
+                ? "border-accent text-text-primary"
+                : "border-transparent text-text-secondary hover:text-text-primary"
             }`}
           >
             Sign Up
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-4">
+        <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4">
           {mode === "signup" && (
-            <label className="block text-xs font-medium text-slate-300">
+            <label className="block text-[13px] font-medium text-text-secondary">
               Name
               <input
                 type="text"
@@ -100,12 +104,12 @@ export default function LoginPage() {
                 onChange={(e) => setName(e.target.value)}
                 required
                 placeholder="Virat Fan"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-pitch-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
+                className="mt-1.5 min-h-[44px] w-full rounded-[6px] border border-border-control bg-bg-primary px-3 text-sm text-text-primary placeholder:text-text-muted"
               />
             </label>
           )}
 
-          <label className="block text-xs font-medium text-slate-300">
+          <label className="block text-[13px] font-medium text-text-secondary">
             Email
             <input
               type="email"
@@ -113,11 +117,11 @@ export default function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               required
               placeholder="fan@example.com"
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-pitch-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
+              className="mt-1.5 min-h-[44px] w-full rounded-[6px] border border-border-control bg-bg-primary px-3 text-sm text-text-primary placeholder:text-text-muted"
             />
           </label>
 
-          <label className="block text-xs font-medium text-slate-300">
+          <label className="block text-[13px] font-medium text-text-secondary">
             Password
             <input
               type="password"
@@ -126,12 +130,15 @@ export default function LoginPage() {
               required
               minLength={mode === "signup" ? 8 : 1}
               placeholder={mode === "signup" ? "At least 8 characters" : "Your password"}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-pitch-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
+              className="mt-1.5 min-h-[44px] w-full rounded-[6px] border border-border-control bg-bg-primary px-3 text-sm text-text-primary placeholder:text-text-muted"
             />
           </label>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-[6px] border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning"
+            >
               <AlertCircle className="h-4 w-4 shrink-0" />
               {error}
             </div>
@@ -140,7 +147,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-turf-500 px-4 py-2.5 text-sm font-semibold text-pitch-950 transition-colors hover:bg-turf-400 disabled:opacity-50"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[6px] bg-accent px-4 text-sm font-semibold text-bg-primary transition-colors duration-[160ms] hover:bg-accent-pressed disabled:opacity-50"
           >
             {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
             {mode === "login" ? "Sign In" : "Create Account"}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, Loader2, Trophy, Users } from "lucide-react";
+import { AlertCircle, Loader2, Trophy } from "lucide-react";
 import { env } from "@/lib/env";
 
 interface LeaderboardEntry {
@@ -61,67 +61,71 @@ export function LeaderboardPanel({
   }, [loadLeaderboard, refreshKey]);
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-pitch-900/80 p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-          <Trophy className="h-5 w-5 text-amber-400" />
+    <section className="rounded-[10px] border border-border-strong bg-bg-secondary p-5">
+      <div className="mb-3 flex items-center justify-between border-b border-border-subtle pb-3">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-text-primary">
+          <Trophy className="h-4 w-4 text-accent" />
           Leaderboard
         </h2>
-        <span className="text-xs text-slate-400">
+        <span className="text-xs font-medium text-text-muted">
           {total} {total === 1 ? "player" : "players"}
         </span>
       </div>
 
       {isLoading ? (
-        <div className="flex h-24 items-center justify-center gap-2 text-sm text-slate-400">
-          <Loader2 className="h-5 w-5 animate-spin text-turf-400" />
-          Loading leaderboard…
+        <div className="flex h-24 items-center justify-center gap-2 text-sm text-text-secondary">
+          <Loader2 className="h-4 w-4 animate-spin text-accent" />
+          Loading…
         </div>
       ) : isError ? (
-        <div className="rounded-xl border border-slate-800 bg-pitch-950/60 p-4 text-center text-sm text-slate-400">
-          <AlertCircle className="mx-auto mb-2 h-5 w-5 text-amber-400" />
+        <div className="py-6 text-center text-xs text-text-secondary">
+          <AlertCircle className="mx-auto mb-2 h-5 w-5 text-warning" />
           Failed to load leaderboard
         </div>
       ) : leaderboard.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-pitch-950/40 p-6 text-center text-sm text-slate-400">
-          <Users className="mx-auto mb-2 h-6 w-6 text-slate-500" />
-          No predictions yet — be the first to predict an over!
-        </div>
+        <p className="py-6 text-center text-xs text-text-muted">
+          No predictions yet — be the first to predict an over.
+        </p>
       ) : (
-        <div className="space-y-2.5">
-          {leaderboard.map((entry) => {
-            const isCurrentUser = currentUserId !== undefined && entry.userId === currentUserId;
-            return (
-              <div
-                key={entry.userId}
-                className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors ${
-                  isCurrentUser
-                    ? "border-turf-500/40 bg-turf-500/10"
-                    : "border-slate-800/80 bg-pitch-950/50"
-                }`}
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-bold text-slate-200">
-                    {entry.rank}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
+            <thead>
+              <tr className="border-b border-border-subtle text-xs font-medium uppercase tracking-wider text-text-muted">
+                <th className="py-2 pr-2">#</th>
+                <th className="py-2 pr-2">Fan</th>
+                <th className="py-2 pr-2 text-right">Pred</th>
+                <th className="py-2 text-right">Pts</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-subtle">
+              {leaderboard.map((entry) => {
+                const isCurrentUser =
+                  currentUserId !== undefined && entry.userId === currentUserId;
+                return (
+                  <tr
+                    key={entry.userId}
+                    className={isCurrentUser ? "bg-accent/10 text-text-primary" : "text-text-primary"}
+                  >
+                    <td className="py-2.5 pr-2 font-mono text-xs tabular-nums text-text-muted">
+                      {entry.rank}
+                    </td>
+                    <td className="max-w-[140px] truncate py-2.5 pr-2 font-medium">
                       {entry.name}
                       {isCurrentUser && (
-                        <span className="ml-2 text-xs font-normal text-turf-400">(You)</span>
+                        <span className="ml-1.5 text-xs text-accent">(You)</span>
                       )}
-                    </p>
-                    <p className="text-xs text-slate-400">
-                      {entry.predictions} preds · {entry.correctPredictions} exact
-                    </p>
-                  </div>
-                </div>
-                <span className="shrink-0 text-sm font-bold tabular-nums text-turf-400">
-                  {entry.points} pts
-                </span>
-              </div>
-            );
-          })}
+                    </td>
+                    <td className="py-2.5 pr-2 text-right font-mono text-xs tabular-nums text-text-secondary">
+                      {entry.predictions}/{entry.correctPredictions}
+                    </td>
+                    <td className="py-2.5 text-right font-mono font-bold tabular-nums text-accent">
+                      {entry.points}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </section>

@@ -16,6 +16,12 @@ interface AiAssistantPanelProps {
   authToken?: string;
 }
 
+const SUGGESTED_QUESTIONS = [
+  "What is the current score?",
+  "How many wickets have fallen?",
+  "What happened in the last delivery?",
+];
+
 export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) {
   const [tab, setTab] = useState<"commentary" | "ask" | "summary">("commentary");
 
@@ -23,6 +29,7 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
   const [isLoadingComm, setIsLoadingComm] = useState(true);
 
   const [question, setQuestion] = useState("");
+  const [lastAsked, setLastAsked] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
   const [isAsking, setIsAsking] = useState(false);
 
@@ -71,9 +78,8 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
     }
   }, [tab, summary, loadSummary]);
 
-  const handleAsk = async (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = question.trim();
+  const submitQuestion = async (q: string) => {
+    const trimmed = q.trim();
     if (!trimmed) return;
     if (!authToken) {
       setError("Sign in to ask the AI match assistant.");
@@ -82,6 +88,7 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
 
     setIsAsking(true);
     setError(null);
+    setLastAsked(trimmed);
     try {
       const res = await fetch(`${env.NEXT_PUBLIC_API_URL}/api/matches/${matchId}/ask`, {
         method: "POST",
@@ -104,81 +111,72 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
     }
   };
 
+  const handleAsk = async (e: FormEvent) => {
+    e.preventDefault();
+    await submitQuestion(question);
+  };
+
   return (
-    <section className="rounded-2xl border border-slate-800 bg-pitch-900/80 p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-white">
-          <Sparkles className="h-5 w-5 text-turf-400" />
-          AI Match Assistant
+    <section className="flex flex-col rounded-[10px] border border-border-strong bg-bg-secondary p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-text-primary">
+          <Sparkles className="h-4 w-4 text-accent" />
+          AI Assistant
         </h2>
 
-        <div className="flex gap-1 rounded-lg bg-pitch-950 p-1 text-xs">
-          <button
-            type="button"
-            onClick={() => {
-              setTab("commentary");
-              setError(null);
-            }}
-            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-              tab === "commentary"
-                ? "bg-turf-500 text-pitch-950"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            Commentary
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab("ask");
-              setError(null);
-            }}
-            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-              tab === "ask" ? "bg-turf-500 text-pitch-950" : "text-slate-400 hover:text-white"
-            }`}
-          >
-            Ask Match
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab("summary");
-              setError(null);
-            }}
-            className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-              tab === "summary" ? "bg-turf-500 text-pitch-950" : "text-slate-400 hover:text-white"
-            }`}
-          >
-            Summary
-          </button>
+        <div className="flex gap-4 text-xs">
+          {(
+            [
+              ["commentary", "Commentary"],
+              ["ask", "Ask"],
+              ["summary", "Summary"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => {
+                setTab(key);
+                setError(null);
+              }}
+              className={`min-h-[32px] border-b-2 font-medium transition-colors duration-[160ms] ${
+                tab === key
+                  ? "border-accent text-text-primary"
+                  : "border-transparent text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
       {error && (
-        <div className="mb-3 flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+        <div
+          role="alert"
+          className="mb-3 flex items-center gap-2 rounded-[6px] border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning"
+        >
           <AlertCircle className="h-4 w-4 shrink-0" />
           {error}
         </div>
       )}
 
       {tab === "commentary" && (
-        <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+        <div className="max-h-64 divide-y divide-border-subtle overflow-y-auto pr-1">
           {isLoadingComm ? (
-            <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin text-turf-400" />
+            <div className="flex items-center justify-center gap-2 py-6 text-xs text-text-secondary">
+              <Loader2 className="h-4 w-4 animate-spin text-accent" />
               Loading commentary…
             </div>
           ) : commentaries.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-500">
-              <Radio className="mx-auto mb-2 h-5 w-5 text-slate-600" />
+            <p className="py-6 text-center text-xs text-text-muted">
+              <Radio className="mx-auto mb-2 h-4 w-4 text-text-muted" />
               No ball-by-ball commentary recorded yet.
             </p>
           ) : (
             commentaries.map((item) => (
-              <div
-                key={item.id}
-                className="rounded-lg border border-slate-800/80 bg-pitch-950/60 px-3 py-2.5 text-sm text-slate-200"
-              >
+              <div key={item.id} className="py-2.5 text-[13px] leading-relaxed text-text-primary">
+                <span className="mr-2 font-mono text-xs text-text-muted">#{item.ballSeq}</span>
                 {item.text}
               </div>
             ))
@@ -187,20 +185,51 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
       )}
 
       {tab === "ask" && (
-        <div className="space-y-4">
+        <div className="flex flex-1 flex-col justify-between gap-4">
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-1.5">
+              {SUGGESTED_QUESTIONS.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => {
+                    setQuestion(q);
+                    void submitQuestion(q);
+                  }}
+                  className="rounded-[6px] border border-border-subtle px-2.5 py-1 text-left text-xs text-text-secondary transition-colors duration-[160ms] hover:border-border-control hover:text-text-primary"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+
+            {lastAsked && (
+              <div className="ml-auto max-w-[90%] rounded-[6px] bg-bg-elevated px-3 py-2 text-right text-xs text-text-primary">
+                {lastAsked}
+              </div>
+            )}
+
+            {answer && (
+              <div className="border-l-2 border-accent pl-3 text-[13px] leading-relaxed text-text-primary">
+                {answer}
+              </div>
+            )}
+          </div>
+
           <form onSubmit={(e) => void handleAsk(e)} className="flex gap-2">
             <input
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder={authToken ? "Ask about score, wickets, run rate…" : "Sign in to ask"}
+              placeholder={authToken ? "Ask about this match…" : "Sign in to ask"}
               disabled={!authToken || isAsking}
-              className="flex-1 rounded-lg border border-slate-700 bg-pitch-950 px-3 py-2 text-sm text-white placeholder:text-slate-500 disabled:opacity-50"
+              className="min-h-[44px] flex-1 rounded-[6px] border border-border-control bg-bg-primary px-3 text-sm text-text-primary placeholder:text-text-muted disabled:opacity-50"
             />
             <button
               type="submit"
               disabled={!authToken || isAsking || !question.trim()}
-              className="inline-flex items-center justify-center rounded-lg bg-turf-500 px-3 py-2 text-sm font-semibold text-pitch-950 transition-colors hover:bg-turf-400 disabled:opacity-50"
+              aria-label="Ask match"
+              className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[6px] bg-accent text-bg-primary transition-colors duration-[160ms] hover:bg-accent-pressed disabled:opacity-50"
             >
               {isAsking ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -209,31 +238,25 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
               )}
             </button>
           </form>
-
-          {answer && (
-            <div className="rounded-xl border border-turf-500/25 bg-turf-500/10 p-4 text-sm text-slate-100">
-              {answer}
-            </div>
-          )}
         </div>
       )}
 
       {tab === "summary" && (
         <div>
           {isLoadingSummary ? (
-            <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin text-turf-400" />
+            <div className="flex items-center justify-center gap-2 py-6 text-xs text-text-secondary">
+              <Loader2 className="h-4 w-4 animate-spin text-accent" />
               Generating summary…
             </div>
           ) : (
             <div className="space-y-3">
-              <p className="rounded-xl border border-slate-800 bg-pitch-950/60 p-4 text-sm leading-relaxed text-slate-200">
+              <p className="border-l-2 border-accent pl-3 text-[13px] leading-relaxed text-text-primary">
                 {summary ?? "No summary available yet."}
               </p>
               <button
                 type="button"
                 onClick={() => void loadSummary()}
-                className="text-xs font-medium text-turf-400 hover:text-turf-300"
+                className="text-xs font-medium text-accent hover:text-accent-pressed"
               >
                 Refresh Summary
               </button>

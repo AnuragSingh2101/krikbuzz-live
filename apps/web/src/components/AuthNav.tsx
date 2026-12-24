@@ -37,15 +37,15 @@ export function AuthNav() {
   if (user) {
     return (
       <div className="flex items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-pitch-900 px-3 py-1 text-xs font-medium text-slate-200">
-          <User className="h-3.5 w-3.5 text-turf-400" />
-          {user.name || user.email}
+        <span className="hidden items-center gap-1.5 rounded-[6px] border border-border-strong bg-bg-secondary px-2.5 py-1.5 text-xs font-medium text-text-primary sm:inline-flex">
+          <User className="h-3.5 w-3.5 text-accent" />
+          <span className="max-w-[120px] truncate">{user.name || user.email}</span>
         </span>
         <button
           type="button"
           onClick={handleLogout}
           aria-label="Sign out"
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-800 px-2.5 py-1 text-xs text-slate-400 transition-colors hover:border-slate-700 hover:text-white"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[6px] border border-border-control px-3 text-xs font-medium text-text-secondary transition-colors duration-[160ms] hover:bg-bg-elevated hover:text-text-primary"
         >
           <LogOut className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Sign Out</span>
@@ -57,7 +57,7 @@ export function AuthNav() {
   return (
     <Link
       href="/login"
-      className="rounded-lg bg-turf-500 px-3 py-1.5 text-xs font-semibold text-pitch-950 transition-colors hover:bg-turf-400"
+      className="inline-flex min-h-[44px] items-center rounded-[6px] bg-accent px-3.5 text-[13px] font-semibold text-bg-primary transition-colors duration-[160ms] hover:bg-accent-pressed"
     >
       Sign In
     </Link>

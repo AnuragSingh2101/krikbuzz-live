@@ -97,7 +97,7 @@ export function PredictionPanel({
 
       setStatus({
         type: "success",
-        message: `Prediction locked in: Innings ${innings}, Over ${over} → ${bucket}`,
+        message: `Locked: Inn ${innings}, Ov ${over} → ${bucket}`,
       });
       await loadHistory();
       onSubmitted?.();
@@ -109,18 +109,18 @@ export function PredictionPanel({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-pitch-900/80 p-6">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-bold text-white">Over Predictions</h2>
-        <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+    <section className="rounded-[10px] border border-border-strong bg-bg-secondary p-5">
+      <div className="mb-4 flex items-center justify-between border-b border-border-subtle pb-3">
+        <h2 className="font-display text-lg font-bold text-text-primary">Over Predictions</h2>
+        <span className="inline-flex items-center gap-1 text-xs text-text-muted">
           <Lock className="h-3.5 w-3.5" />
-          Locks when over starts
+          Locks on ball 1
         </span>
       </div>
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <label className="block text-xs font-medium text-slate-300">
+          <label className="block text-xs font-medium text-text-secondary">
             Innings
             <input
               type="number"
@@ -128,11 +128,11 @@ export function PredictionPanel({
               max={4}
               value={innings}
               onChange={(e) => setInnings(Number(e.target.value) || 1)}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-pitch-950 px-3 py-2 text-sm text-white"
+              className="mt-1 min-h-[44px] w-full rounded-[6px] border border-border-control bg-bg-primary px-3 font-mono text-sm tabular-nums text-text-primary"
               required
             />
           </label>
-          <label className="block text-xs font-medium text-slate-300">
+          <label className="block text-xs font-medium text-text-secondary">
             Over
             <input
               type="number"
@@ -140,24 +140,24 @@ export function PredictionPanel({
               max={50}
               value={over}
               onChange={(e) => setOver(Number(e.target.value) || 1)}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-pitch-950 px-3 py-2 text-sm text-white"
+              className="mt-1 min-h-[44px] w-full rounded-[6px] border border-border-control bg-bg-primary px-3 font-mono text-sm tabular-nums text-text-primary"
               required
             />
           </label>
         </div>
 
         <div>
-          <p className="mb-2 text-xs font-medium text-slate-300">Runs in this over</p>
+          <p className="mb-2 text-xs font-medium text-text-secondary">Runs in over</p>
           <div className="grid grid-cols-3 gap-2">
             {BUCKETS.map((b) => (
               <button
                 key={b}
                 type="button"
                 onClick={() => setBucket(b)}
-                className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                className={`min-h-[44px] rounded-[6px] border font-mono text-sm font-bold tabular-nums transition-colors duration-[160ms] ${
                   bucket === b
-                    ? "border-turf-500 bg-turf-500/20 text-turf-400"
-                    : "border-slate-700 bg-pitch-950 text-slate-300 hover:border-slate-600"
+                    ? "border-accent bg-accent text-bg-primary"
+                    : "border-border-control bg-bg-primary text-text-primary hover:bg-bg-elevated"
                 }`}
               >
                 {b}
@@ -169,21 +169,18 @@ export function PredictionPanel({
         <button
           type="submit"
           disabled={isSubmitting || !authToken}
-          className="w-full rounded-lg bg-turf-500 px-4 py-2.5 text-sm font-semibold text-pitch-950 transition-colors hover:bg-turf-400 disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-[44px] w-full rounded-[6px] bg-accent px-4 text-sm font-semibold text-bg-primary transition-colors duration-[160ms] hover:bg-accent-pressed disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isSubmitting
-            ? "Submitting…"
-            : authToken
-              ? "Submit Prediction"
-              : "Sign in to Predict"}
+          {isSubmitting ? "Submitting…" : authToken ? "Submit Prediction" : "Sign in to Predict"}
         </button>
 
         {status.type !== "idle" && (
           <div
-            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
+            role="status"
+            className={`flex items-center gap-2 rounded-[6px] border px-3 py-2 text-xs ${
               status.type === "success"
-                ? "border-turf-500/30 bg-turf-500/10 text-turf-400"
-                : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                ? "border-success/40 bg-success/10 text-success"
+                : "border-warning/40 bg-warning/10 text-warning"
             }`}
           >
             {status.type === "success" ? (
@@ -197,42 +194,45 @@ export function PredictionPanel({
       </form>
 
       {authToken && (
-        <div className="mt-6 border-t border-slate-800/80 pt-4">
-          <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Your Prediction History
+        <div className="mt-5 border-t border-border-subtle pt-4">
+          <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-text-muted">
+            Your History
           </h3>
           {isLoading ? (
-            <div className="flex items-center justify-center gap-2 py-4 text-xs text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin text-turf-400" />
-              Loading history…
+            <div className="flex items-center justify-center gap-2 py-3 text-xs text-text-secondary">
+              <Loader2 className="h-4 w-4 animate-spin text-accent" />
+              Loading…
             </div>
           ) : history.length === 0 ? (
-            <p className="text-xs text-slate-500">No predictions submitted for this match yet.</p>
+            <p className="text-xs text-text-muted">No predictions for this match yet.</p>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-border-subtle">
               {history.map((pred) => (
                 <div
                   key={pred.id}
-                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-pitch-950/60 px-3 py-2 text-xs"
+                  className="flex items-center justify-between py-2.5 text-xs"
                 >
                   <div>
-                    <p className="font-medium text-slate-200">
-                      Inn {pred.innings} · Over {pred.over} → {pred.bucket}
+                    <p className="font-medium text-text-primary">
+                      Inn {pred.innings} · Ov {pred.over} →{" "}
+                      <span className="font-mono">{pred.bucket}</span>
                     </p>
-                    <p className="text-slate-400">
+                    <p className="text-text-muted">
                       {pred.scored
-                        ? `Actual: ${pred.actualRuns ?? 0} runs (${pred.actualBucket ?? "-"})`
-                        : "Pending result"}
+                        ? `Actual: ${pred.actualRuns ?? 0} (${pred.actualBucket ?? "-"})`
+                        : "Pending"}
                     </p>
                   </div>
                   <span
-                    className={`rounded-full px-2 py-0.5 font-semibold ${
-                      pred.scored
-                        ? "bg-turf-500/15 text-turf-400"
-                        : "bg-slate-800 text-slate-300"
+                    className={`rounded-[6px] px-2 py-0.5 font-mono font-bold tabular-nums ${
+                      pred.scored && pred.points === 10
+                        ? "bg-success/15 text-success"
+                        : pred.scored && pred.points === 0
+                          ? "bg-live/15 text-live"
+                          : "bg-bg-elevated text-text-secondary"
                     }`}
                   >
-                    {pred.scored ? `${pred.points} pts` : "Pending"}
+                    {pred.scored ? `${pred.points} pts` : "Locked"}
                   </span>
                 </div>
               ))}

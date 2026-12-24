@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, MapPin, RefreshCw, AlertCircle } from "lucide-react";
+import { AlertCircle, Loader2, MapPin, RefreshCw } from "lucide-react";
 import { env } from "@/lib/env";
 
 interface ApiMatch {
@@ -20,8 +20,20 @@ interface MatchesResponse {
   nextCursor: string | null;
 }
 
+type StatusFilter = "ALL" | "LIVE" | "UPCOMING" | "COMPLETED";
+
+function getInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((w) => w[0] ?? "")
+    .join("")
+    .slice(0, 3)
+    .toUpperCase();
+}
+
 export default function MatchesPage() {
   const [matches, setMatches] = useState<ApiMatch[]>([]);
+  const [filter, setFilter] = useState<StatusFilter>("ALL");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,17 +58,32 @@ export default function MatchesPage() {
     void loadMatches();
   }, [loadMatches]);
 
+  const filteredMatches = matches.filter((m) => {
+    if (filter === "ALL") return true;
+    const status = m.status.toUpperCase();
+    if (filter === "LIVE") return status === "LIVE";
+    if (filter === "UPCOMING") return status === "SCHEDULED" || status === "UPCOMING";
+    return status === "COMPLETED";
+  });
+
+  const tabs: Array<{ key: StatusFilter; label: string }> = [
+    { key: "ALL", label: "All" },
+    { key: "LIVE", label: "Live" },
+    { key: "UPCOMING", label: "Upcoming" },
+    { key: "COMPLETED", label: "Completed" },
+  ];
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between border-b border-slate-800/80 pb-4">
+    <div className="mx-auto max-w-[1200px] space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Matches</h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <h1 className="font-display text-[28px] font-extrabold tracking-tight text-text-primary sm:text-[36px]">
+            Matches
+          </h1>
+          <p className="mt-1 text-sm text-text-secondary">
             {isLoading
-              ? "Loading matches…"
-              : matches.length === 1
-                ? "1 match available"
-                : `${matches.length} matches available`}
+              ? "Loading fixtures…"
+              : `${filteredMatches.length} ${filteredMatches.length === 1 ? "match" : "matches"} shown`}
           </p>
         </div>
 
@@ -65,75 +92,104 @@ export default function MatchesPage() {
           onClick={() => void loadMatches()}
           disabled={isLoading}
           aria-label="Refresh matches"
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-700/80 bg-pitch-900 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-pitch-800 disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] border border-border-control px-3.5 text-xs font-medium text-text-primary transition-colors duration-[160ms] hover:bg-bg-elevated disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
           Refresh
         </button>
       </div>
 
+      {/* Underlined filter tabs */}
+      <div className="flex gap-6 border-b border-border-subtle">
+        {tabs.map((tab) => {
+          const active = filter === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setFilter(tab.key)}
+              className={`min-h-[44px] border-b-2 px-1 text-sm font-medium transition-colors duration-[160ms] ${
+                active
+                  ? "border-accent text-text-primary"
+                  : "border-transparent text-text-secondary hover:text-text-primary"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       {error && !isLoading && (
-        <div className="rounded-2xl border border-slate-800 bg-pitch-900/70 p-6 text-center">
-          <AlertCircle className="mx-auto mb-3 h-6 w-6 text-amber-400" />
-          <p className="font-medium text-white">Failed to load matches</p>
-          <p className="mt-1 text-sm text-slate-400">{error}</p>
+        <div className="rounded-[10px] border border-border-strong bg-bg-secondary p-6 text-center">
+          <AlertCircle className="mx-auto mb-2 h-6 w-6 text-warning" />
+          <p className="text-sm font-medium text-text-primary">Failed to load matches</p>
+          <p className="mt-1 text-xs text-text-secondary">{error}</p>
         </div>
       )}
 
       {isLoading && (
         <div className="py-12 text-center">
-          <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-turf-400" />
-          <p className="text-sm text-slate-400">Loading matches…</p>
+          <Loader2 className="mx-auto mb-3 h-7 w-7 animate-spin text-accent" />
+          <p className="text-sm text-text-secondary">Loading matches…</p>
         </div>
       )}
 
-      {!isLoading && !error && matches.length === 0 && (
-        <div className="rounded-2xl border border-slate-800 bg-pitch-900/50 p-10 text-center">
-          <p className="font-medium text-slate-300">No matches available</p>
-          <p className="mt-1 text-sm text-slate-500">Check back later for live match updates.</p>
+      {!isLoading && !error && filteredMatches.length === 0 && (
+        <div className="rounded-[10px] border border-border-subtle bg-bg-secondary p-10 text-center">
+          <p className="text-sm font-medium text-text-secondary">No matches in this category.</p>
         </div>
       )}
 
-      {!isLoading && !error && matches.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {matches.map((match) => {
-            const normalizedStatus = match.status.toUpperCase();
-            const badgeClass =
-              normalizedStatus === "LIVE"
-                ? "bg-red-500/15 text-red-400 ring-1 ring-red-500/30"
-                : normalizedStatus === "SCHEDULED" || normalizedStatus === "UPCOMING"
-                  ? "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30"
-                  : "bg-slate-800 text-slate-300 ring-1 ring-slate-700";
-
+      {!isLoading && !error && filteredMatches.length > 0 && (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {filteredMatches.map((match) => {
+            const isLive = match.status.toUpperCase() === "LIVE";
             return (
               <Link
                 key={match.id}
                 href={`/matches/${match.id}`}
-                className="flex flex-col justify-between rounded-2xl border border-slate-800/80 bg-pitch-900/80 p-5 transition-colors hover:border-turf-500/50 hover:bg-pitch-900"
+                className={`flex flex-col justify-between overflow-hidden rounded-[10px] border border-border-strong bg-bg-secondary p-5 transition-colors duration-[160ms] hover:bg-bg-elevated ${
+                  isLive ? "border-l-[3px] border-l-live" : ""
+                }`}
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h2 className="font-semibold text-white">{match.title}</h2>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${badgeClass}`}
-                    >
-                      {match.status}
-                    </span>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="truncate font-medium text-text-secondary">{match.title}</span>
+                    {isLive ? (
+                      <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold uppercase tracking-wider text-live">
+                        <span className="live-dot h-2 w-2 rounded-full bg-live" />
+                        Live
+                      </span>
+                    ) : (
+                      <span className="shrink-0 uppercase tracking-wider text-text-muted">
+                        {match.status}
+                      </span>
+                    )}
                   </div>
 
-                  <div className="mt-4 space-y-2 text-sm">
-                    <p className="font-medium text-slate-200">{match.teamA}</p>
-                    <p className="text-xs text-slate-500">vs</p>
-                    <p className="font-medium text-slate-200">{match.teamB}</p>
+                  <div className="mt-4 divide-y divide-border-subtle">
+                    <div className="flex items-center gap-3 py-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-strong bg-bg-tertiary text-xs font-bold text-text-secondary">
+                        {getInitials(match.teamA)}
+                      </span>
+                      <span className="text-sm font-semibold text-text-primary">{match.teamA}</span>
+                    </div>
+                    <div className="flex items-center gap-3 py-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border-strong bg-bg-tertiary text-xs font-bold text-text-secondary">
+                        {getInitials(match.teamB)}
+                      </span>
+                      <span className="text-sm font-semibold text-text-primary">{match.teamB}</span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between border-t border-slate-800/70 pt-3 text-xs">
-                  <span className="flex items-center gap-1.5 text-slate-400">
+                <div className="mt-3 flex items-center justify-between border-t border-border-subtle pt-3 text-xs">
+                  <span className="flex min-w-0 items-center gap-1.5 truncate text-text-muted">
                     <MapPin className="h-3.5 w-3.5 shrink-0" />
-                    {match.venue ?? "TBD"}
+                    <span className="truncate">{match.venue ?? "Venue TBD"}</span>
                   </span>
-                  <span className="font-semibold text-turf-400">Open Match →</span>
+                  <span className="shrink-0 font-semibold text-accent">Open →</span>
                 </div>
               </Link>
             );
