@@ -3,64 +3,70 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { rateLimit } from "../middleware/rate-limit.middleware.js";
-import { moderateMessage } from "../utils/moderation.js";
+import { ModerationUnavailableError, moderateMessage } from "../utils/moderation.js";
+import { broadcastChatMessage } from "../ws.js";
 
 const router = Router();
 
 const sendChatSchema = z.object({
-  text: z.string().trim().min(1).max(500),
+  text: z.string().trim().min(1, "Message cannot be empty").max(500, "Message is too long"),
+});
+
+const historyQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().datetime().optional(),
 });
 
 /**
  * POST /api/matches/:id/chat
- * Send a chat message for a match.
- * Requires authentication.
- * Rate limited to 5 messages per 10 seconds per user.
- * AI moderation enforced. Rejected messages are not persisted.
+ * Requires authentication, enforces 5 messages / 10s per user,
+ * moderates via Gemini AI (fails closed with 503 if unavailable),
+ * persists approved messages, and broadcasts via WebSocket.
  */
 router.post(
   "/:id/chat",
   authenticate,
-  rateLimit(),
+  rateLimit({ max: 5, windowMs: 10_000 }),
   async (req: Request, res: Response) => {
-    // Validate match exists
     const matchId = req.params.id;
-    if (!matchId) {
-      return res.status(400).json({ error: "Missing match id" });
+    const userId = req.user?.id;
+    if (!matchId || !userId) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+
+    const parsed = sendChatSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: "Invalid message text",
+        details: parsed.error.format(),
+      });
     }
 
     const match = await prisma.match.findUnique({
       where: { id: matchId },
+      select: { id: true },
     });
 
     if (!match) {
       return res.status(404).json({ error: "Match not found" });
     }
 
-    // Validate request body
-    const result = sendChatSchema.safeParse(req.body);
-    if (!result.success) {
-      return res.status(422).json({
-        error: "Invalid message text",
-        details: result.error.format(),
-      });
-    }
+    const { text } = parsed.data;
 
-    const { text } = result.data;
-
-    // Run AI moderation
-    let moderationResult: { allowed: boolean; category: string; reason: string };
+    let moderationResult;
     try {
       moderationResult = await moderateMessage(text);
     } catch (error) {
-      // AI provider unavailable - fail closed
+      const reason =
+        error instanceof ModerationUnavailableError
+          ? error.message
+          : "AI moderation provider is temporarily unavailable";
       return res.status(503).json({
         error: "Moderation service unavailable",
-        message: "AI moderation provider is temporarily unavailable. Please try again later.",
+        reason,
       });
     }
 
-    // Reject messages that fail moderation
     if (!moderationResult.allowed) {
       return res.status(422).json({
         error: "Message rejected by moderation",
@@ -69,99 +75,110 @@ router.post(
       });
     }
 
-    // Persist the approved message
     try {
-      const message = await prisma.chatMessage.create({
+      const created = await prisma.chatMessage.create({
         data: {
           text,
-          userId: (req as any).user?.id,
+          userId,
           matchId,
           moderationStatus: "approved",
-        } as any,
-      });
-
-      return res.status(201).json({
-        message: {
-          id: message.id,
-          userId: message.userId,
-          name: (req as any).user?.name,
-          text: message.text,
-          createdAt: message.createdAt.toISOString(),
-          moderationStatus: message.moderationStatus,
+        },
+        select: {
+          id: true,
+          userId: true,
+          text: true,
+          createdAt: true,
+          user: {
+            select: { name: true },
+          },
         },
       });
+
+      const payload = {
+        id: created.id,
+        userId: created.userId,
+        name: created.user.name || "Fan",
+        text: created.text,
+        createdAt: created.createdAt.toISOString(),
+      };
+
+      broadcastChatMessage(matchId, payload);
+
+      return res.status(201).json({ message: payload });
     } catch (error) {
       console.error("Error persisting chat message:", error);
-      return res.status(500).json({
-        error: "Failed to send message",
-        message: "An error occurred while sending your message. Please try again.",
-      });
+      return res.status(500).json({ error: "Failed to persist chat message" });
     }
   }
 );
 
 /**
- * GET /api/matches/:id/chat
- * Retrieve chat message history for a match.
- * Supports pagination with limit and cursor.
+ * GET /api/matches/:id/chat?limit=50&cursor=
+ * Returns persisted approved messages in chronological order.
+ * Never exposes email or passwordHash.
  */
-router.get(
-  "/:id/chat",
-  async (req: Request, res: Response) => {
-    const matchId = req.params.id;
+router.get("/:id/chat", async (req: Request, res: Response) => {
+  const matchId = req.params.id;
+  if (!matchId) {
+    return res.status(400).json({ error: "Missing match id" });
+  }
 
-    // Validate match exists
-    const match = await prisma.match.findUnique({
-      where: { id: matchId },
-    });
-
-    if (!match) {
-      return res.status(404).json({ error: "Match not found" });
-    }
-
-    // Parse and validate pagination parameters
-    const limit = z
-      .coerce.number()
-      .int()
-      .min(1)
-      .max(100)
-      .default(50)
-      .parse(req.query.limit);
-
-    const cursor = req.query.cursor ? String(req.query.cursor) : undefined;
-
-    // Build where clause for pagination
-    const where = cursor
-      ? {
-          matchId,
-          createdAt: { lt: new Date(cursor) },
-        }
-      : {};
-
-    const messages = await prisma.chatMessage.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: limit + 1, // Get one extra to determine if there's a next page
-      include: { user: true },
-    });
-
-    let nextCursor: string | null = null;
-    if (messages.length > limit) {
-      const nextMessage = messages.pop();
-      nextCursor = nextMessage ? nextMessage.createdAt.toISOString() : null;
-    }
-
-    return res.json({
-      messages: messages.map((msg) => ({
-        id: msg.id,
-        senderName: msg.user?.name || "Unknown",
-        text: msg.text,
-        createdAt: msg.createdAt,
-        moderationStatus: msg.moderationStatus,
-      })),
-      nextCursor,
+  const parsed = historyQuerySchema.safeParse(req.query);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: "Invalid pagination parameters",
+      details: parsed.error.format(),
     });
   }
-);
+
+  const match = await prisma.match.findUnique({
+    where: { id: matchId },
+    select: { id: true },
+  });
+
+  if (!match) {
+    return res.status(404).json({ error: "Match not found" });
+  }
+
+  const { limit, cursor } = parsed.data;
+
+  const where = {
+    matchId,
+    moderationStatus: "approved",
+    ...(cursor ? { createdAt: { lt: new Date(cursor) } } : {}),
+  };
+
+  const rows = await prisma.chatMessage.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    take: limit + 1,
+    select: {
+      id: true,
+      userId: true,
+      text: true,
+      createdAt: true,
+      user: {
+        select: { name: true },
+      },
+    },
+  });
+
+  let nextCursor: string | null = null;
+  if (rows.length > limit) {
+    const oldest = rows.pop();
+    nextCursor = oldest ? oldest.createdAt.toISOString() : null;
+  }
+
+  // Return in chronological display order (oldest -> newest).
+  const messages = rows.reverse().map((msg) => ({
+    id: msg.id,
+    userId: msg.userId,
+    name: msg.user.name || "Fan",
+    text: msg.text,
+    createdAt: msg.createdAt.toISOString(),
+  }));
+
+  return res.json({ messages, nextCursor });
+});
 
 export default router;
