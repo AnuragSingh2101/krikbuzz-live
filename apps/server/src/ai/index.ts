@@ -8,6 +8,7 @@ export {
   generateBallCommentary,
   askQuestion,
   generateInningsSummary,
+  type InningsStatsContext,
 } from "./ai-provider.js";
 
 export const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";

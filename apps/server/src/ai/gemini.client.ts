@@ -14,10 +14,6 @@ export type ModerationCategory =
   | "threats"
   | "spam";
 
-interface GeminiResponse {
-  text: string;
-}
-
 export async function callGemini(
   prompt: string,
   temperature: number = 0.1,
@@ -40,6 +36,7 @@ export async function callGemini(
       headers: {
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(8_000),
       body: JSON.stringify({
         contents: [
           {
@@ -79,7 +76,7 @@ export async function callGemini(
     }
 
     return text.trim();
-  } catch (error) {
+  } catch {
     return `Commentary: Play continues.`;
   }
 }

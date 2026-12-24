@@ -28,7 +28,18 @@ export interface ChatMessageEvent {
   };
 }
 
-type OutgoingEvent = PredictionScoredEvent | BallEvent | ChatMessageEvent;
+export interface CommentaryEvent {
+  type: "commentary";
+  matchId: string;
+  ballSeq: number;
+  commentary: {
+    id: string;
+    text: string;
+    createdAt: string;
+  };
+}
+
+type OutgoingEvent = PredictionScoredEvent | BallEvent | ChatMessageEvent | CommentaryEvent;
 
 let wss: WebSocketServer | null = null;
 const clientsByMatch = new Map<string, Set<WebSocket>>();
@@ -103,6 +114,22 @@ export function broadcastChatMessage(
     type: "chat_message",
     matchId,
     message,
+  });
+}
+
+/**
+ * Broadcasts persisted AI commentary only to clients subscribed to the match.
+ */
+export function broadcastCommentary(
+  matchId: string,
+  ballSeq: number,
+  commentary: CommentaryEvent["commentary"]
+): void {
+  broadcast(matchId, {
+    type: "commentary",
+    matchId,
+    ballSeq,
+    commentary,
   });
 }
 
