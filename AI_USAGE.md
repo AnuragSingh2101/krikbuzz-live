@@ -1,7 +1,7 @@
 # AI Usage Documentation — Krikbuzz Live
 
 ## Provider & Model
-- **Provider:** Google Gemini REST API (`generativelanguage.googleapis.com`)
+- **Provider:** Google Gemini API via the official **`@google/genai`** SDK (`GEMINI_API_KEY`)
 - **Default Model:** `gemini-1.5-flash` (configurable via `GEMINI_MODEL`)
 - **API Key:** `GEMINI_API_KEY` (stored only in `apps/server/.env`; never exposed to the frontend)
 - **Feature Flags:** `AI_MODERATION_ENABLED`, `AI_COMMENTARY_ENABLED`, `AI_QA_ENABLED`, `AI_SUMMARY_ENABLED`
