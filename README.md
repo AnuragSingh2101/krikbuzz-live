@@ -1,29 +1,23 @@
 # Krikbuzz Live
 
-Real-time cricket match centre built for a five-day full-stack developer challenge.
-
-## Current Status
-
-**Phase 3 (Authentication & RBAC):** ✅ Complete - signup, login, JWT auth, role-based middleware
-
-**Phase 4 (Match APIs & Live Scoreboard):** 🟡 In Progress - Match listing, details, ball history, scorecard
+Real-time cricket match centre built for developer challenge.
 
 ## Folder Structure
 
 ```text
 Krikbuzz Live/
 ├── apps/
-│   ├── web/            # Next.js App Router frontend (React, TypeScript, Tailwind CSS)
-│   └── server/         # Express API backend (TypeScript, Zod, CORS, node:test)
+│   ├── web/            
+│   └── server/         
 ├── packages/
-│   └── shared/         # Shared TypeScript interfaces used by web and server
-├── docs/               # Architecture decisions and technical notes
-├── .env.example        # Safe template of environment variables
+│   └── shared/        
+├── docs/               
+├── .env.example        
 ├── .gitignore
 ├── .prettierrc.json
-├── eslint.config.mjs   # Shared ESLint 9 flat config
-├── package.json        # npm workspaces root configuration
-└── tsconfig.base.json  # Shared strict TypeScript compiler options
+├── eslint.config.mjs   
+├── package.json        
+└── tsconfig.base.json  
 ```
 
 ## Implemented Endpoints
@@ -34,20 +28,12 @@ Krikbuzz Live/
 |--------|----------|----------|
 | GET | `/api/health` | `{"status":"ok"}` |
 
-### Authentication (Phase 3)
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/auth/signup` | Register new FAN user (role FAN enforced, ADMIN cannot be created via signup) |
-| POST | `/api/auth/login` | Login with email/password, returns JWT token |
-| GET | `/api/auth/me` | Protected - returns current user profile (requires valid JWT) |
-
 **RBAC Middleware:**
 - `requireRole("FAN")` - Allows FAN role users, denies ADMIN
 - `requireRole("ADMIN")` - Allows ADMIN users, denies FAN
 - Signup always creates role FAN; admin provisioning via `ADMIN_EMAIL`/`ADMIN_PASSWORD` env vars only
 
-### Matches (Phase 4)
+### Matches
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -79,9 +65,6 @@ Krikbuzz Live/
 | `since` | number (int) | 0 | Only return balls with seq > since |
 | `limit` | number (int) | 100 | Max balls to return (1-500) |
 
-#### Scorecard (`GET /api/matches/:id/scorecard`)
-
-No additional parameters. Returns summary for each innings.
 
 ### Response Examples
 
@@ -272,14 +255,6 @@ npm run dev
 | `npm run format` | Format with Prettier |
 | `npm test` | Run backend tests |
 
-## TODO / Known Issues
-
-- [ ] Fix TypeScript import path `.js` extensions (isolatedModules configuration)
-- [ ] Implement comprehensive test suite (14 test cases specified in Phase 4)
-- [ ] Verify score calculation with extras and legal-ball handling
-- [ ] Add WebSocket support for live score updates (Phase 2)
-- [ ] Add predictions, fan chat, AI match assistance (future phases)
-- [ ] Run `prisma migrate ensure` to apply any new schema changes
 
 ## Manual API Testing Instructions
 
