@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { AlertCircle, Loader2, Radio, Send, Sparkles } from "lucide-react";
+import { AlertCircle, Loader2, Mic, MicOff, Radio, Send, Sparkles } from "lucide-react";
 import { env } from "@/lib/env";
 
 interface CommentaryItem {
@@ -32,6 +32,7 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
   const [lastAsked, setLastAsked] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
   const [isAsking, setIsAsking] = useState(false);
+  const [isListening, setIsListening] = useState(false);
 
   const [summary, setSummary] = useState<string | null>(null);
   const [isLoadingSummary, setIsLoadingSummary] = useState(false);
@@ -114,6 +115,54 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
   const handleAsk = async (e: FormEvent) => {
     e.preventDefault();
     await submitQuestion(question);
+  };
+
+  const handleVoiceAsk = () => {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+      };
+    };
+    const SpeechRec = win.SpeechRecognition ?? win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setError("Voice input is not supported in this browser.");
+      return;
+    }
+
+    const recognition = new SpeechRec();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    setIsListening(true);
+    setError(null);
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setQuestion(transcript);
+        void submitQuestion(transcript);
+      }
+    };
+    recognition.onerror = () => {
+      setError("Voice recognition failed. Please try again.");
+      setIsListening(false);
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+    recognition.start();
   };
 
   return (
@@ -225,6 +274,18 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
               disabled={!authToken || isAsking}
               className="min-h-[44px] flex-1 rounded-[6px] border border-border-control bg-bg-primary px-3 text-sm text-text-primary placeholder:text-text-muted disabled:opacity-50"
             />
+            <button
+              type="button"
+              onClick={handleVoiceAsk}
+              disabled={!authToken || isAsking || isListening}
+              aria-label="Voice ask"
+              title="Ask with voice"
+              className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[6px] border border-border-control transition-colors duration-[160ms] hover:bg-bg-elevated disabled:opacity-50 ${
+                isListening ? "text-live border-live" : "text-text-secondary"
+              }`}
+            >
+              {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
             <button
               type="submit"
               disabled={!authToken || isAsking || !question.trim()}

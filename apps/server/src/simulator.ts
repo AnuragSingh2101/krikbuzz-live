@@ -1,144 +1,104 @@
 /**
  * Persistent Cricket Simulator
- * 
- * Responsibilities:
- * - Generate one delivery every ~3 seconds for the demo match
- * - Continue running even when no users are connected
- * - Resume from the latest persisted sequence number after a server restart
- * - Never restart sequence numbering at 1
- * - Prevent duplicate simulator instances within the same server process
- * - Persist each delivery before broadcasting it
- * - Handle database errors without crashing the entire server
- * - Use proper lifecycle management and graceful shutdown
- * 
- * Configuration via environment variables:
- * - SIMULATOR_ENABLED=true|false
- * - SIMULATOR_INTERVAL_MS=3000 (default)
- * - SIMULATOR_MATCH_ID=demo (default)
+ *
+ * Generates deliveries on an interval, persists them to PostgreSQL,
+ * broadcasts them over WebSocket, triggers async AI commentary,
+ * and scores completed-over predictions idempotently.
  */
 
 import type { PrismaClient } from "./generated/prisma/client.js";
+import { generateAndPersistCommentary } from "./ai/commentary.service.js";
 import { generateDelivery } from "./utils/matchengine.js";
+import { isOverComplete, scoreOverPredictions } from "./utils/predictions.js";
+import { broadcastBall, broadcastPredictionScored } from "./ws.js";
 
-// Simulation configuration interface
-interface SimulatorConfig {
-  enabled: boolean;
+export interface SimulatorStatus {
+  running: boolean;
+  matchId: string | null;
   intervalMs: number;
-  matchId: string;
+  lastSeq: number;
 }
 
-// Singleton instance tracking to prevent duplicate simulators
 let simulatorInstance: Simulator | null = null;
-let isShuttingDown = false;
 
-/**
- * Simulator class - manages the persistent cricket simulation
- */
 export class Simulator {
   private timerId: NodeJS.Timeout | null = null;
   private prisma: PrismaClient;
-  public config: SimulatorConfig;
-  private lastSeq: number = 0;
+  public readonly matchId: string;
+  public readonly intervalMs: number;
+  private lastSeq = 0;
+  private running = false;
 
-  /**
-   * Create a new simulator instance
-   * 
-   * @param prisma Prisma client instance
-   * @param matchId The match ID to simulate (default: "demo")
-   */
-  constructor(
-    prisma: PrismaClient,
-    matchId: string = "demo"
-  ) {
+  constructor(prisma: PrismaClient, matchId: string, intervalMs?: number) {
     this.prisma = prisma;
-    this.config = {
-      enabled: process.env.SIMULATOR_ENABLED === "true",
-      intervalMs: parseInt(process.env.SIMULATOR_INTERVAL_MS || "3000", 10),
-      matchId: matchId || "demo",
+    this.matchId = matchId;
+    this.intervalMs =
+      intervalMs ?? Math.max(500, parseInt(process.env.SIMULATOR_INTERVAL_MS || "3000", 10));
+  }
+
+  getStatus(): SimulatorStatus {
+    return {
+      running: this.running,
+      matchId: this.matchId,
+      intervalMs: this.intervalMs,
+      lastSeq: this.lastSeq,
     };
-
-    // Validate that the match exists before starting
-    this.validateMatchExists().catch((err) => {
-      console.error("Simulator validation error:", err);
-    });
   }
 
-  /**
-   * Validate that the match exists in the database
-   */
-  private async validateMatchExists(): Promise<void> {
+  async start(): Promise<void> {
+    if (this.running) return;
+
     const match = await this.prisma.match.findUnique({
-      where: { id: this.config.matchId },
+      where: { id: this.matchId },
+      select: { id: true },
     });
-
     if (!match) {
-      console.error(`Simulator cannot start: match ${this.config.matchId} not found`);
-      throw new Error(`Match ${this.config.matchId} not found`);
-    }
-  }
-
-  /**
-   * Start the simulator
-   */
-  start(): void {
-    if (isShuttingDown) {
-      console.log("Simulator shutdown in progress, not starting");
-      return;
+      throw new Error(`Match ${this.matchId} not found`);
     }
 
-    if (this.timerId) {
-      console.log("Simulator already running, not starting again");
-      return;
-    }
-
-    // Initialize sequence from persisted data
-    this.initializeSequence().then(() => {
-      // Start the timer for generating deliveries
-      this.timerId = setInterval(() => {
-        this.generateNextDelivery().catch((err) => {
-          console.error("Error generating delivery:", err);
-        });
-      }, this.config.intervalMs);
-
-      console.log(`Simulator started for match ${this.config.matchId} with ${this.config.intervalMs}ms interval`);
-    }).catch((err) => {
-      console.error("Failed to initialize simulator:", err);
-      this.stop();
-    });
-  }
-
-  /**
-   * Initialize the sequence number from persisted data
-   */
-  private async initializeSequence(): Promise<void> {
     const maxBall = await this.prisma.ball.findFirst({
-      where: { matchId: this.config.matchId },
+      where: { matchId: this.matchId },
       orderBy: { seq: "desc" },
       select: { seq: true },
     });
+    this.lastSeq = maxBall?.seq ?? 0;
 
-    this.lastSeq = maxBall?.seq || 0;
-    console.log(`Simulator initialized: last sequence number = ${this.lastSeq}`);
+    this.running = true;
+    this.timerId = setInterval(() => {
+      void this.generateNextDelivery();
+    }, this.intervalMs);
+
+    console.log(
+      `Simulator started for match ${this.matchId} (interval=${this.intervalMs}ms, lastSeq=${this.lastSeq})`
+    );
   }
 
-  /**
-   * Generate and persist the next delivery
-   */
   private async generateNextDelivery(): Promise<void> {
-    // Check if still enabled
-    if (!this.config.enabled) {
-      this.stop();
-      return;
-    }
+    if (!this.running) return;
 
-    // Generate the delivery using the match engine
-    const delivery = generateDelivery(this.lastSeq);
-
-    // Persist the delivery to the database before considering it "live"
     try {
-      await this.prisma.ball.create({
+      const lastBall = await this.prisma.ball.findFirst({
+        where: { matchId: this.matchId },
+        orderBy: { seq: "desc" },
+        select: { seq: true, innings: true, overNumber: true, ballNumber: true, wickets: true },
+      });
+
+      const currentSeq = lastBall?.seq ?? this.lastSeq;
+      const delivery = generateDelivery(
+        currentSeq,
+        lastBall
+          ? {
+              innings: lastBall.innings,
+              overNumber: lastBall.overNumber,
+              ballNumber: lastBall.ballNumber,
+              wickets: lastBall.wickets,
+            }
+          : undefined
+      );
+
+      const saved = await this.prisma.ball.create({
         data: {
-          matchId: this.config.matchId,
+          matchId: this.matchId,
           seq: delivery.seq,
           innings: delivery.innings,
           overNumber: delivery.overNumber,
@@ -153,86 +113,97 @@ export class Simulator {
         },
       });
 
-      // Update the last sequence number
-      this.lastSeq = delivery.seq;
+      this.lastSeq = saved.seq;
 
-      console.log(`Generated delivery #${delivery.seq}: ${delivery.eventType}, ${delivery.runs} runs`);
+      // 1. Broadcast ball immediately
+      broadcastBall(this.matchId, saved.seq, saved);
+
+      // 2. Schedule async AI commentary (never blocks simulator)
+      void generateAndPersistCommentary(this.prisma, saved);
+
+      // 3. Score predictions if the over is now complete
+      const overBalls = await this.prisma.ball.findMany({
+        where: {
+          matchId: this.matchId,
+          innings: saved.innings,
+          overNumber: saved.overNumber,
+        },
+        select: { runs: true, legalDelivery: true, eventType: true },
+      });
+
+      if (isOverComplete(overBalls, false)) {
+        const result = await scoreOverPredictions(
+          this.prisma,
+          this.matchId,
+          saved.innings,
+          saved.overNumber
+        );
+        if (result.scoredCount > 0) {
+          broadcastPredictionScored(
+            this.matchId,
+            saved.innings,
+            saved.overNumber,
+            result.actualRuns
+          );
+        }
+      }
     } catch (error) {
-      console.error("Failed to persist delivery:", error);
-      // Don't crash - just log and continue
+      console.error("Simulator delivery failed:", (error as Error).message);
     }
   }
 
-  /**
-   * Stop the simulator
-   */
   stop(): void {
-    isShuttingDown = true;
-
+    this.running = false;
     if (this.timerId) {
       clearInterval(this.timerId);
       this.timerId = null;
     }
-
     console.log("Simulator stopped");
   }
 }
 
-/**
- * Get or create the singleton simulator instance
- * 
- * @param prisma Prisma client instance
- * @param matchId The match ID to simulate (default: "demo")
- * @returns The simulator instance
- */
-export function getSimulatorInstance(
+export async function startSimulator(
   prisma: PrismaClient,
-  matchId: string = "demo"
-): Simulator {
-  // Return existing instance if it exists and has the same matchId
-  if (simulatorInstance && simulatorInstance.config.matchId === matchId) {
-    return simulatorInstance;
-  }
-
-  // Create a new instance and stop any existing one
+  matchId: string,
+  intervalMs?: number
+): Promise<SimulatorStatus> {
   if (simulatorInstance) {
+    if (simulatorInstance.matchId === matchId && simulatorInstance.getStatus().running) {
+      return simulatorInstance.getStatus();
+    }
     simulatorInstance.stop();
   }
 
-  simulatorInstance = new Simulator(prisma, matchId);
-  simulatorInstance.start();
-
-  return simulatorInstance;
+  simulatorInstance = new Simulator(prisma, matchId, intervalMs);
+  await simulatorInstance.start();
+  return simulatorInstance.getStatus();
 }
 
-/**
- * Initialize the simulator with configuration from environment variables
- * 
- * @param prisma Prisma client instance
- * @param matchId The match ID to simulate (default: "demo")
- */
-export function initializeSimulator(
-  prisma: PrismaClient,
-  matchId: string = "demo"
-): void {
-  const enabled = process.env.SIMULATOR_ENABLED === "true";
+export function getSimulatorStatus(): SimulatorStatus {
+  if (!simulatorInstance) {
+    return { running: false, matchId: null, intervalMs: 3000, lastSeq: 0 };
+  }
+  return simulatorInstance.getStatus();
+}
 
-  if (!enabled) {
-    console.log("Simulator is disabled via environment variable");
+export function initializeSimulator(prisma: PrismaClient, matchId?: string): void {
+  if (process.env.SIMULATOR_ENABLED !== "true") {
+    console.log("Simulator is disabled (set SIMULATOR_ENABLED=true to auto-start).");
     return;
   }
 
-  const intervalMs = parseInt(process.env.SIMULATOR_INTERVAL_MS || "3000", 10);
-  console.log(`Initializing simulator: enabled=${enabled}, interval=${intervalMs}ms, matchId=${matchId}`);
+  const targetMatchId = matchId ?? process.env.SIMULATOR_MATCH_ID;
+  if (!targetMatchId) {
+    console.warn("SIMULATOR_ENABLED=true but SIMULATOR_MATCH_ID is not set.");
+    return;
+  }
 
-  getSimulatorInstance(prisma, matchId);
+  void startSimulator(prisma, targetMatchId).catch((err) => {
+    console.error("Failed to start simulator:", (err as Error).message);
+  });
 }
 
-/**
- * Gracefully shutdown the simulator
- */
 export function shutdownSimulator(): void {
-  isShuttingDown = true;
   if (simulatorInstance) {
     simulatorInstance.stop();
     simulatorInstance = null;

@@ -5,9 +5,9 @@
  * Safe to run repeatedly — skips records that already exist.
  */
 
-import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import bcrypt from "bcrypt";
 import dotenv from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client.js";
@@ -26,10 +26,9 @@ if (!databaseUrl) {
 const adapter = new PrismaPg({ connectionString: databaseUrl });
 const prisma = new PrismaClient({ adapter });
 
-function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${derived}`;
+async function hashPassword(password: string): Promise<string> {
+  const saltRounds = process.env.NODE_ENV === "production" ? 12 : 10;
+  return bcrypt.hash(password, saltRounds);
 }
 
 const DEMO_BALLS = [
@@ -196,12 +195,22 @@ async function main() {
       await prisma.user.create({
         data: {
           name: "Admin User",
-          email: adminEmail,
-          passwordHash: hashPassword(adminPassword),
+          email: adminEmail.trim().toLowerCase(),
+          passwordHash: await hashPassword(adminPassword),
           role: "ADMIN",
         },
       });
       console.log(`Created admin user: ${adminEmail}`);
+    } else if (!existingAdmin.passwordHash.startsWith("$2")) {
+      // Migrate legacy non-bcrypt hash so /api/auth/login (bcrypt.compare) works.
+      await prisma.user.update({
+        where: { id: existingAdmin.id },
+        data: {
+          passwordHash: await hashPassword(adminPassword),
+          role: "ADMIN",
+        },
+      });
+      console.log(`Updated admin password hash to bcrypt for: ${adminEmail}`);
     } else {
       console.log(`Admin user already exists, skipping: ${adminEmail}`);
     }

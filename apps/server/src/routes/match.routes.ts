@@ -101,9 +101,84 @@ router.get("/:id/scorecard", async (req: Request, res: Response) => {
 
   const inningsNumbers = [...new Set(balls.map((b) => b.innings))];
 
+  let firstInningsRuns: number | null = null;
+
   const inningsSummaries = inningsNumbers.map((innings) => {
     const inningsBalls = balls.filter((b) => b.innings === innings);
     const summary = calculateInningsSummary(inningsBalls);
+
+    if (innings === 1) {
+      firstInningsRuns = summary.totalRuns;
+    }
+
+    const batterMap = new Map<
+      string,
+      { name: string; runs: number; balls: number; fours: number; sixes: number }
+    >();
+    const bowlerMap = new Map<
+      string,
+      { name: string; balls: number; runs: number; wickets: number }
+    >();
+
+    for (const ball of inningsBalls) {
+      if (ball.batter) {
+        const entry = batterMap.get(ball.batter) ?? {
+          name: ball.batter,
+          runs: 0,
+          balls: 0,
+          fours: 0,
+          sixes: 0,
+        };
+        if (ball.legalDelivery) {
+          entry.balls += 1;
+          const batRuns = Math.max(0, ball.runs - ball.extras);
+          entry.runs += batRuns;
+          if (ball.eventType === "four") entry.fours += 1;
+          if (ball.eventType === "six") entry.sixes += 1;
+        }
+        batterMap.set(ball.batter, entry);
+      }
+
+      if (ball.bowler) {
+        const entry = bowlerMap.get(ball.bowler) ?? {
+          name: ball.bowler,
+          balls: 0,
+          runs: 0,
+          wickets: 0,
+        };
+        entry.runs += ball.runs;
+        if (ball.legalDelivery) {
+          entry.balls += 1;
+        }
+        entry.wickets += ball.wickets;
+        bowlerMap.set(ball.bowler, entry);
+      }
+    }
+
+    const batters = Array.from(batterMap.values())
+      .map((b) => ({
+        ...b,
+        strikeRate: b.balls > 0 ? Number(((b.runs / b.balls) * 100).toFixed(1)) : 0,
+      }))
+      .sort((a, b) => b.runs - a.runs);
+
+    const bowlers = Array.from(bowlerMap.values())
+      .map((b) => ({
+        ...b,
+        overs: `${Math.floor(b.balls / 6)}.${b.balls % 6}`,
+        economy: b.balls > 0 ? Number(((b.runs / b.balls) * 6).toFixed(2)) : 0,
+      }))
+      .sort((a, b) => b.wickets - a.wickets || a.economy - b.economy);
+
+    let requiredRate: number | null = null;
+    if (innings >= 2 && firstInningsRuns !== null) {
+      const target = firstInningsRuns + 1;
+      const runsNeeded = Math.max(0, target - summary.totalRuns);
+      const ballsRemaining = Math.max(0, 120 - summary.legalBalls);
+      requiredRate =
+        ballsRemaining > 0 ? Number(((runsNeeded / ballsRemaining) * 6).toFixed(2)) : null;
+    }
+
     return {
       innings: summary.innings,
       totalRuns: summary.totalRuns,
@@ -111,7 +186,10 @@ router.get("/:id/scorecard", async (req: Request, res: Response) => {
       legalOvers: summary.legalOvers,
       legalBalls: summary.legalBalls,
       runRate: summary.runRate,
+      requiredRate,
       latestSeq: summary.latestSeq,
+      batters,
+      bowlers,
     };
   });
 

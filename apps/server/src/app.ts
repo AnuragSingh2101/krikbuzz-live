@@ -9,6 +9,7 @@ import ballRouter from "./routes/ball.routes.js";
 import predictionRouter from "./routes/prediction.routes.js";
 import chatRouter from "./routes/chat.routes.js";
 import aiRouter from "./routes/ai.routes.js";
+import adminRouter from "./routes/admin.routes.js";
 
 /**
  * Builds and configures the Express application.
@@ -56,6 +57,9 @@ export function createApp(): Express {
 
   // Ball routes
   app.use("/api/matches", ballRouter);
+
+  // Admin routes (requires ADMIN role)
+  app.use("/api/admin", adminRouter);
 
   // Protected: current user
   app.get("/api/auth/me", authenticate, (_req: Request, res: Response) => {

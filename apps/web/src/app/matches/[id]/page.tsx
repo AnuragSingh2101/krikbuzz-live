@@ -21,6 +21,24 @@ interface MatchDetail {
   ballCount: number;
 }
 
+interface BatterStat {
+  name: string;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  strikeRate: number;
+}
+
+interface BowlerStat {
+  name: string;
+  balls: number;
+  overs: string;
+  runs: number;
+  wickets: number;
+  economy: number;
+}
+
 interface InningsScorecard {
   innings: number;
   totalRuns: number;
@@ -28,7 +46,10 @@ interface InningsScorecard {
   legalOvers: number;
   legalBalls: number;
   runRate: number;
+  requiredRate: number | null;
   latestSeq: number;
+  batters: BatterStat[];
+  bowlers: BowlerStat[];
 }
 
 interface ScorecardResponse {
@@ -274,6 +295,7 @@ export default function MatchDetailPage() {
                         </p>
                         <p className="mt-2 font-mono text-xs tabular-nums text-text-secondary">
                           {overs} ov · CRR {inn.runRate.toFixed(2)}
+                          {inn.requiredRate !== null ? ` · RRR ${inn.requiredRate.toFixed(2)}` : ""}
                         </p>
                       </div>
                     );
@@ -323,6 +345,105 @@ export default function MatchDetailPage() {
                 <p className="text-xs text-text-muted">No deliveries recorded yet.</p>
               )}
             </section>
+
+            {/* 3. Batters & Bowlers Tables */}
+            {scorecard &&
+              scorecard.innings.map((inn) => (
+                <section
+                  key={`tables-${inn.innings}`}
+                  className="rounded-[10px] border border-border-strong bg-bg-secondary p-5 space-y-5"
+                >
+                  <h2 className="font-display text-lg font-bold text-text-primary border-b border-border-subtle pb-3">
+                    Innings {inn.innings} Scorecard
+                  </h2>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[13px]">
+                      <thead>
+                        <tr className="border-b border-border-subtle text-xs font-medium uppercase tracking-wider text-text-muted">
+                          <th className="py-2 pr-2">Batter</th>
+                          <th className="py-2 px-2 text-right">R</th>
+                          <th className="py-2 px-2 text-right">B</th>
+                          <th className="py-2 px-2 text-right">4s</th>
+                          <th className="py-2 px-2 text-right">6s</th>
+                          <th className="py-2 pl-2 text-right">SR</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-subtle">
+                        {inn.batters.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="py-3 text-xs text-text-muted">
+                              No batting data yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          inn.batters.map((b) => (
+                            <tr key={b.name}>
+                              <td className="py-2 pr-2 font-medium text-text-primary">{b.name}</td>
+                              <td className="py-2 px-2 text-right font-mono font-bold tabular-nums text-text-primary">
+                                {b.runs}
+                              </td>
+                              <td className="py-2 px-2 text-right font-mono tabular-nums text-text-secondary">
+                                {b.balls}
+                              </td>
+                              <td className="py-2 px-2 text-right font-mono tabular-nums text-text-secondary">
+                                {b.fours}
+                              </td>
+                              <td className="py-2 px-2 text-right font-mono tabular-nums text-text-secondary">
+                                {b.sixes}
+                              </td>
+                              <td className="py-2 pl-2 text-right font-mono tabular-nums text-text-secondary">
+                                {b.strikeRate.toFixed(1)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[13px]">
+                      <thead>
+                        <tr className="border-b border-border-subtle text-xs font-medium uppercase tracking-wider text-text-muted">
+                          <th className="py-2 pr-2">Bowler</th>
+                          <th className="py-2 px-2 text-right">O</th>
+                          <th className="py-2 px-2 text-right">R</th>
+                          <th className="py-2 px-2 text-right">W</th>
+                          <th className="py-2 pl-2 text-right">ECON</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-subtle">
+                        {inn.bowlers.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-3 text-xs text-text-muted">
+                              No bowling data yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          inn.bowlers.map((b) => (
+                            <tr key={b.name}>
+                              <td className="py-2 pr-2 font-medium text-text-primary">{b.name}</td>
+                              <td className="py-2 px-2 text-right font-mono tabular-nums text-text-secondary">
+                                {b.overs}
+                              </td>
+                              <td className="py-2 px-2 text-right font-mono tabular-nums text-text-secondary">
+                                {b.runs}
+                              </td>
+                              <td className="py-2 px-2 text-right font-mono font-bold tabular-nums text-accent">
+                                {b.wickets}
+                              </td>
+                              <td className="py-2 pl-2 text-right font-mono tabular-nums text-text-secondary">
+                                {b.economy.toFixed(2)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              ))}
           </div>
 
           {/* 380px right column: Predictions, AI Assistant, Chat, Leaderboard */}

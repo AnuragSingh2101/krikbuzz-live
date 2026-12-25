@@ -1,5 +1,8 @@
 import type { Server as HttpServer } from "node:http";
+import jwt from "jsonwebtoken";
 import { WebSocketServer, WebSocket } from "ws";
+import { prisma } from "./db.js";
+import { env } from "./env.js";
 
 export interface PredictionScoredEvent {
   type: "prediction_scored";
@@ -52,6 +55,18 @@ export function attachWebSocketServer(server: HttpServer): WebSocketServer {
   wss.on("connection", (ws, req) => {
     const url = new URL(req.url ?? "/ws", "http://localhost");
     const matchId = url.searchParams.get("matchId") ?? "default";
+    const sinceParam = url.searchParams.get("since");
+    const token = url.searchParams.get("token");
+
+    // Optional JWT verification (rejects malformed tokens if supplied).
+    if (token) {
+      try {
+        jwt.verify(token, env.JWT_SECRET);
+      } catch {
+        ws.close(4001, "Invalid token");
+        return;
+      }
+    }
 
     let set = clientsByMatch.get(matchId);
     if (!set) {
@@ -66,6 +81,36 @@ export function attachWebSocketServer(server: HttpServer): WebSocketServer {
         clientsByMatch.delete(matchId);
       }
     });
+
+    // Ordered replay backlog when client supplies ?since=<seq>
+    if (sinceParam !== null) {
+      const since = Number(sinceParam);
+      if (Number.isInteger(since) && since >= 0) {
+        prisma.ball
+          .findMany({
+            where: { matchId, seq: { gt: since } },
+            orderBy: { seq: "asc" },
+            take: 200,
+          })
+          .then((missed) => {
+            for (const ball of missed) {
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send(
+                  JSON.stringify({
+                    type: "ball",
+                    matchId,
+                    seq: ball.seq,
+                    payload: ball,
+                  } satisfies BallEvent)
+                );
+              }
+            }
+          })
+          .catch((err) => {
+            console.warn("WS replay failed:", (err as Error).message);
+          });
+      }
+    }
   });
 
   return wss;
@@ -102,10 +147,6 @@ export function broadcastPredictionScored(
   });
 }
 
-/**
- * Broadcasts an already-moderated, already-persisted chat message
- * only to clients subscribed to the given match.
- */
 export function broadcastChatMessage(
   matchId: string,
   message: ChatMessageEvent["message"]
@@ -117,9 +158,6 @@ export function broadcastChatMessage(
   });
 }
 
-/**
- * Broadcasts persisted AI commentary only to clients subscribed to the match.
- */
 export function broadcastCommentary(
   matchId: string,
   ballSeq: number,
@@ -131,6 +169,14 @@ export function broadcastCommentary(
     ballSeq,
     commentary,
   });
+}
+
+export function getConnectedClientCount(): number {
+  let total = 0;
+  for (const set of clientsByMatch.values()) {
+    total += set.size;
+  }
+  return total;
 }
 
 export function closeWebSocketServer(): void {

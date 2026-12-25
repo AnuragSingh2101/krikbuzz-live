@@ -31,6 +31,7 @@ export const metadata: Metadata = {
   title: "Krikbuzz Live — Real-Time Cricket Match Centre",
   description:
     "Editorial real-time cricket match centre with live scores, ball-by-ball commentary, predictions, leaderboard, fan chat, and Gemini AI match assistance.",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

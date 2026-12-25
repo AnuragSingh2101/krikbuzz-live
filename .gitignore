@@ -28,3 +28,9 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local-only documentation
+FEATURE_AUDIT.md
+INTERVIEW_GUIDE.md
+PROJECT_REPORT.md
+RUN_AND_DEMO_GUIDE.md
