@@ -99,7 +99,10 @@ export default function LoginPage() {
             <label className="block text-[13px] font-medium text-text-secondary">
               Name
               <input
+                id="auth-name"
+                name="name"
                 type="text"
+                autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -112,7 +115,10 @@ export default function LoginPage() {
           <label className="block text-[13px] font-medium text-text-secondary">
             Email
             <input
+              id="auth-email"
+              name="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -124,7 +130,10 @@ export default function LoginPage() {
           <label className="block text-[13px] font-medium text-text-secondary">
             Password
             <input
+              id="auth-password"
+              name="password"
               type="password"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

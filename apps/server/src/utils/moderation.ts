@@ -81,7 +81,7 @@ export class GeminiModerationProvider implements ModerationProvider {
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
-    const model = process.env.GEMINI_MODEL || "gemini-1.5-flash";
+    const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
 
     if (!apiKey) {
       throw new ModerationUnavailableError("GEMINI_API_KEY is not configured");

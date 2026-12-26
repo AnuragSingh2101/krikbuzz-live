@@ -38,9 +38,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`dark ${manrope.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-bg-primary font-sans text-text-primary antialiased">
+      <body
+        suppressHydrationWarning
+        className="min-h-screen bg-bg-primary font-sans text-text-primary antialiased"
+      >
         <header className="sticky top-0 z-20 border-b border-border-subtle bg-bg-primary">
           <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-16 sm:px-6 lg:px-10">
             <Link href="/" className="flex shrink-0 items-center gap-2">
