@@ -45,14 +45,35 @@ export interface CommentaryEvent {
 type OutgoingEvent = PredictionScoredEvent | BallEvent | ChatMessageEvent | CommentaryEvent;
 
 let wss: WebSocketServer | null = null;
+let heartbeatTimer: NodeJS.Timeout | null = null;
 const clientsByMatch = new Map<string, Set<WebSocket>>();
+const MAX_OUTBOUND_BUFFER_BYTES = 1_000_000; // 1 MB backpressure cap
 
 export function attachWebSocketServer(server: HttpServer): WebSocketServer {
   if (wss) return wss;
 
   wss = new WebSocketServer({ server, path: "/ws" });
 
+  // Ping/pong heartbeat every 30s to clean up dead sockets.
+  heartbeatTimer = setInterval(() => {
+    if (!wss) return;
+    for (const client of wss.clients) {
+      const alive = (client as WebSocket & { isAlive?: boolean }).isAlive;
+      if (alive === false) {
+        client.terminate();
+        continue;
+      }
+      (client as WebSocket & { isAlive?: boolean }).isAlive = false;
+      client.ping();
+    }
+  }, 30_000);
+
   wss.on("connection", (ws, req) => {
+    (ws as WebSocket & { isAlive?: boolean }).isAlive = true;
+    ws.on("pong", () => {
+      (ws as WebSocket & { isAlive?: boolean }).isAlive = true;
+    });
+
     const url = new URL(req.url ?? "/ws", "http://localhost");
     const matchId = url.searchParams.get("matchId") ?? "default";
     const sinceParam = url.searchParams.get("since");
@@ -122,7 +143,10 @@ function broadcast(matchId: string, event: OutgoingEvent): void {
 
   const message = JSON.stringify(event);
   for (const client of clients) {
-    if (client.readyState === WebSocket.OPEN) {
+    if (
+      client.readyState === WebSocket.OPEN &&
+      client.bufferedAmount <= MAX_OUTBOUND_BUFFER_BYTES
+    ) {
       client.send(message);
     }
   }
@@ -180,6 +204,10 @@ export function getConnectedClientCount(): number {
 }
 
 export function closeWebSocketServer(): void {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
   if (wss) {
     wss.close();
     wss = null;

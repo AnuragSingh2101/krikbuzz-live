@@ -5,8 +5,10 @@ import jwt, { type SignOptions } from "jsonwebtoken";
 import { prisma } from "../db.js";
 import { env } from "../env.js";
 import { type RequestWithUser } from "../middleware/auth.middleware.js";
+import { InMemoryRateLimiter } from "../middleware/rate-limit.middleware.js";
 
 const router = Router();
+const authLimiter = new InMemoryRateLimiter({ max: 10, windowMs: 60_000 });
 
 const signupSchema = z.object({
   name: z.string().min(1),
@@ -40,6 +42,11 @@ const generateToken = (userId: string, role: string): string => {
 };
 
 router.post("/signup", async (req: Request, res: Response) => {
+  const ip = req.ip || "unknown";
+  const rl = authLimiter.check(`signup:${ip}`);
+  if (!rl.allowed) {
+    return res.status(429).json({ error: "Too many signup attempts. Please try again later." });
+  }
   const result = signupSchema.safeParse(req.body);
 
   if (!result.success) {
@@ -86,6 +93,11 @@ router.post("/signup", async (req: Request, res: Response) => {
 });
 
 router.post("/login", async (req: Request, res: Response) => {
+  const ip = req.ip || "unknown";
+  const rl = authLimiter.check(`login:${ip}`);
+  if (!rl.allowed) {
+    return res.status(429).json({ error: "Too many login attempts. Please try again later." });
+  }
   const result = loginSchema.safeParse(req.body);
 
   if (!result.success) {

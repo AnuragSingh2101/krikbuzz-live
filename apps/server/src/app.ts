@@ -1,4 +1,4 @@
-import express, { type Express, type Request, type Response } from "express";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import type { HealthResponse } from "@krikbuzz/shared";
 import { env } from "./env.js";
@@ -71,6 +71,14 @@ export function createApp(): Express {
         email: user!.email,
         role: user!.role,
       },
+    });
+  });
+
+  // Global error handler — never expose stack traces in production
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    console.error("Unhandled server error:", err.message);
+    res.status(500).json({
+      error: env.NODE_ENV === "production" ? "Internal server error" : err.message,
     });
   });
 
