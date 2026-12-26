@@ -1,291 +1,173 @@
 # Krikbuzz Live
 
-Real-time cricket match centre built for developer challenge.
+A real-time, mobile-first cricket match centre built as an npm workspaces monorepo (`apps/web`, `apps/server`, `packages/shared`). It combines live ball-by-ball scorecards, WebSocket updates with replay, over predictions with race-condition-safe database locking, a ranked leaderboard, moderated fan chat, an admin dashboard, and Google Gemini AI assistance.
+
+## Key Features
+
+- **Authentication & Roles (`FAN` / `ADMIN`):** `bcrypt` password hashing, JWT Bearer auth, per-IP rate limiting on signup/login (`10 req / min`), and server-side role enforcement (`requireRole`).
+- **Matches & Live Scorecards:** Match list with `All` / `Live` / `Upcoming` / `Completed` tabs, tabular scoreboards (`CRR`, `RRR`), ball-by-ball timeline, and `Batters` / `Bowlers` tables per innings.
+- **Live Simulator & WebSockets (`/ws`):** Persistent match simulator (`apps/server/src/simulator.ts`) that persists deliveries before broadcasting, triggers async AI commentary, and scores completed-over predictions. Supports optional JWT verification (`?token=`), ordered replay (`?since=<seq>`), 30s ping/pong heartbeats, and 1 MB outbound buffer backpressure.
+- **Over Predictions & Leaderboard:** Predict runs per over (`0-5`, `6-10`, `11+`). Locked at the first ball of the target over via `SELECT ... FOR UPDATE` inside `prisma.$transaction`. Idempotent scoring (`10` exact, `3` adjacent, `0` non-adjacent) and deterministic ranked leaderboard.
+- **Fan Chat & AI Moderation:** Match-scoped real-time chat with `5 msgs / 10s / user` sliding-window rate limiting (HTTP `429` + `Retry-After`) and Gemini AI moderation (fails closed with HTTP `503` if unavailable).
+- **Gemini AI Assistant (`@google/genai`):** Ball-by-ball commentary, database-grounded **Ask the Match** Q&A (with optional browser Voice input), and in-progress / completed innings summaries.
+- **Admin Dashboard (`/admin`):** System overview metrics, create new match fixtures (`POST /api/admin/matches`), start/stop the ball simulator, view registered users, and inspect chat moderation logs.
+- **PWA Support:** Web app manifest (`apps/web/public/manifest.json`) and service worker (`apps/web/public/sw.js`) for basic offline route caching.
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 3, `lucide-react` |
+| Backend | Node.js, Express 4, TypeScript (`tsx`), `ws`, Zod, `bcrypt`, `jsonwebtoken` |
+| Database | Neon PostgreSQL + Prisma 7.10.1 (`@prisma/adapter-pg`) |
+| AI | Google Gemini API via official `@google/genai` SDK |
+| Shared | `@krikbuzz/shared` TypeScript package |
 
 ## Folder Structure
 
 ```text
 Krikbuzz Live/
 ├── apps/
-│   ├── web/            
-│   └── server/         
+│   ├── server/
+│   │   ├── prisma/              # schema.prisma, migrations/, seed.ts
+│   │   ├── prisma7.config.ts    # Prisma 7 CLI config
+│   │   ├── scripts/             # load-test.mjs
+│   │   └── src/
+│   │       ├── ai/              # gemini.client.ts, ai-provider.ts, commentary.service.ts
+│   │       ├── middleware/      # auth.middleware.ts, rate-limit.middleware.ts
+│   │       ├── routes/          # auth, match, ball, prediction, chat, ai, admin
+│   │       ├── utils/           # scorecalc, matchengine, predictions, moderation
+│   │       ├── __tests__/       # node:test suites
+│   │       ├── app.ts           # Express app + global error handler
+│   │       ├── index.ts         # HTTP + WS server + simulator bootstrap
+│   │       ├── pubsub.ts        # EventBus abstraction (in-memory / Redis-ready)
+│   │       ├── simulator.ts     # Persistent ball simulator
+│   │       └── ws.ts            # WebSocket server & broadcasters
+│   └── web/
+│       ├── public/              # manifest.json, sw.js
+│       └── src/
+│           ├── app/             # /, /login, /matches, /matches/[id], /admin
+│           ├── components/      # AuthNav, AiAssistantPanel, ChatPanel, PredictionPanel, LeaderboardPanel
+│           └── lib/             # env.ts, utils.ts
 ├── packages/
-│   └── shared/        
-├── docs/               
-├── .env.example        
-├── .gitignore
-├── .prettierrc.json
-├── eslint.config.mjs   
-├── package.json        
-└── tsconfig.base.json  
+│   └── shared/src/index.ts      # Shared TypeScript types
+├── .env.example
+├── ARCHITECTURE.md
+├── AI_USAGE.md
+├── TESTING.md
+└── package.json
 ```
 
-## Implemented Endpoints
+## Prerequisites
 
-### Health
+- **Node.js** >= 20 (`v22.16.0` tested)
+- **npm** >= 10 (`10.9.2` tested)
+- **Neon PostgreSQL** database URL
+- (Optional) **Google Gemini API key** (free tier)
 
-| Method | Endpoint | Response |
-|--------|----------|----------|
-| GET | `/api/health` | `{"status":"ok"}` |
+## Local Setup
 
-**RBAC Middleware:**
-- `requireRole("FAN")` - Allows FAN role users, denies ADMIN
-- `requireRole("ADMIN")` - Allows ADMIN users, denies FAN
-- Signup always creates role FAN; admin provisioning via `ADMIN_EMAIL`/`ADMIN_PASSWORD` env vars only
+1. **Install dependencies:**
 
-### Matches
+   ```powershell
+   npm install
+   ```
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/matches` | List matches with cursor/pagination support |
-| GET | `/api/matches/:id` | Get match details by ID (404 if not found) |
-| GET | `/api/matches/:id/scorecard` | Get scorecard summary (innings totals, run rates) |
-| GET | `/api/matches/:id/balls` | Get ball history with `since` filter and pagination |
-| GET | `/api/matches/:id/balls/count` | Get total ball count for match |
+2. **Configure environment variables:**
+   Copy `.env.example` to `apps/server/.env` (or root `.env`) and fill in your values. Never commit real `.env` files or expose backend secrets with `NEXT_PUBLIC_`.
 
-### Query Parameters
+   | Variable | App | Default | Purpose |
+   | --- | --- | --- | --- |
+   | `NODE_ENV` | `server` | `development` | Runtime mode |
+   | `PORT` | `server` | `4000` | Express & WebSocket port |
+   | `CORS_ORIGIN` | `server` | `http://localhost:3000` | Allowed frontend origin |
+   | `DATABASE_URL` | `server` | required | Neon PostgreSQL connection string |
+   | `JWT_SECRET` | `server` | required | JWT signing secret |
+   | `JWT_EXPIRES_IN` | `server` | `1d` | JWT expiry |
+   | `GEMINI_API_KEY` | `server` | optional | Google Gemini API key (backend only) |
+   | `GEMINI_MODEL` | `server` | `gemini-1.5-flash` | Gemini model name |
+   | `AI_MODERATION_ENABLED` | `server` | `true` | Enable Gemini chat moderation |
+   | `AI_COMMENTARY_ENABLED` | `server` | `true` | Enable Gemini commentary |
+   | `AI_QA_ENABLED` | `server` | `true` | Enable Ask the Match Q&A |
+   | `AI_SUMMARY_ENABLED` | `server` | `true` | Enable innings summaries |
+   | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | `seed` | optional | Seeds the first `ADMIN` user (`bcrypt`) |
+   | `SIMULATOR_ENABLED` | `server` | `false` | Auto-start simulator on server boot |
+   | `SIMULATOR_INTERVAL_MS` | `server` | `3000` | Delivery interval in ms |
+   | `SIMULATOR_MATCH_ID` | `server` | optional | Target match ID for auto-start |
+   | `NEXT_PUBLIC_API_URL` | `web` | `http://localhost:4000` | Backend base URL |
 
-#### Matches Listing (`GET /api/matches`)
+3. **Build shared package, generate Prisma client, check migrations, and seed:**
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `limit` | number (int) | 10 | Items per page (1-50) |
-| `cursor` | string | - | Cursor for previous matches (ID-based, order by createdAt desc) |
+   ```powershell
+   npm run build -w @krikbuzz/shared
+   npx prisma generate --config=apps/server/prisma7.config.ts
+   npx prisma migrate status --config=apps/server/prisma7.config.ts
+   npm run seed
+   ```
 
-#### Match Detail (`GET /api/matches/:id`)
+4. **Run frontend and backend concurrently:**
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `id` | string (UUID) | Match ID |
+   ```powershell
+   npm run dev
+   ```
 
-#### Ball History (`GET /api/matches/:id/balls`)
+   - Frontend: `http://localhost:3000`
+   - Backend API: `http://localhost:4000`
+   - Health Check: `http://localhost:4000/api/health` → `{"status":"ok"}`
+   - WebSocket: `ws://localhost:4000/ws?matchId=<id>&since=<seq>`
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `since` | number (int) | 0 | Only return balls with seq > since |
-| `limit` | number (int) | 100 | Max balls to return (1-500) |
-
-
-### Response Examples
-
-#### GET /api/matches
-
-```json
-{
-  "matches": [
-    {
-      "id": "demo-uuid",
-      "title": "IND vs AUS — Demo T20I",
-      "teamA": "India",
-      "teamB": "Australia",
-      "status": "live",
-      "venue": "Wankhede Stadium, Mumbai",
-      "currentInnings": "1",
-      "createdAt": "2024-01-15T10:30:00.000Z",
-      "updatedAt": "2024-01-15T10:30:00.000Z"
-    }
-  ],
-  "nextCursor": null
-}
-```
-
-#### GET /api/matches/:id
-
-```json
-{
-  "id": "demo-uuid",
-  "title": "IND vs AUS — Demo T20I",
-  "teamA": "India",
-  "teamB": "Australia",
-  "status": "live",
-  "venue": "Wankhede Stadium, Mumbai",
-  "currentInnings": "1",
-  "createdAt": "2024-01-15T10:30:00.000Z",
-  "updatedAt": "2024-01-15T10:30:00.000Z",
-  "ballCount": 120
-}
-```
-
-#### GET /api/matches/:id/scorecard
-
-```json
-{
-  "matchId": "demo-uuid",
-  "matchTitle": "IND vs AUS — Demo T20I",
-  "innings": [
-    {
-      "innings": 1,
-      "totalRuns": 180,
-      "totalWickets": 7,
-      "legalOvers": 30,
-      "runRate": 5.7,
-      "latestSeq": 120
-    }
-  ]
-}
-```
-
-#### GET /api/matches/:id/balls?since=0&limit=10
-
-```json
-{
-  "balls": [
-    {
-      "id": "ball-uuid-1",
-      "seq": 1,
-      "innings": 1,
-      "overNumber": 0,
-      "ballNumber": 1,
-      "batter": "R. Sharma",
-      "bowler": "M. Starc",
-      "runs": 4,
-      "extras": 0,
-      "wickets": 0,
-      "eventType": "four"
-    }
-  ],
-  "nextCursor": 5
-}
-```
-
-#### GET /api/matches/:id/balls/count
-
-```json
-{
-  "totalBalls": 120
-}
-```
-
-### Error Responses
-
-| Status | Code | Description |
-|--------|------|-------------|
-| 400 | Invalid input | Zod validation failed |
-| 401 | Unauthorized | Missing/invalid JWT token |
-| 403 | Forbidden | Insufficient permissions (requireRole) |
-| 404 | Not found | Match, ball, or user not found |
-| 409 | Conflict | Duplicate email on signup |
-
-### Score Calculation Rules
-
-**Total Runs:** Sum of all `runs` values in the innings. Per the Ball model, `runs` already includes extras.
-
-**Total Wickets:** Sum of all `wickets` values in the innings.
-
-**Legal Overs:** Count legal deliveries (balls where `extras === 0` OR `eventType` is not "wide"/"no-ball"), then `Math.floor(legalBalls / 6)` overs with `legalBalls % 6` remaining balls.
-
-**Run Rate:** `(totalRuns / legalBalls) * 6` - runs per 6 legal-ball overs.
-
-**Overs Format:** `X.Y` where X = overs, Y = balls (0-5). e.g., 30.4 = 30 overs and 4 balls.
-
-**Zero Legal Deliveries:** If no legal balls bowled, run rate is 0 and overs is "0.0". This avoids division by zero.
-
-**Extras Representation:** The Ball model has a separate `extras` field (default 0) that accounts for byes, leg byes, wides, and no-balls. Total runs = batter runs + extras.
-
-**Important Note:** The Ball model does not have an explicit `legalDelivery` flag. The scoring logic infers legal deliveries based on:
-- `extras === 0` → legal delivery
-- `extras > 0` and `eventType` is "wide" or "no-ball" → illegal delivery (not counted in legal balls)
-- `extras > 0` and `eventType` is null or other (dot, four, six, etc.) → counted as legal (byes/leg byes are off-the-bat but legally bowled)
-
-If the schema needs an explicit `legalDelivery` boolean field, the smallest safe migration would be:
-
-```sql
-ALTER TABLE "Ball" ADD COLUMN "legalDelivery" BOOLEAN NOT NULL DEFAULT true;
-
--- Update existing records
-UPDATE "Ball" SET "legalDelivery" = false WHERE "extras" > 0 AND "eventType" IN ('wide', 'no-ball');
-
--- Add NOT NULL constraint after data is cleaned
--- (or keep as nullable with application-level logic)
-```
-
-This ensures accurate legal-ball counting and run rate calculation without guessing.
-
-## Running the Application
-
-```bash
-# Install dependencies
-npm install
-
-# Build shared package
-npm run build -w @krikbuzz/shared
-
-# Start the server
-npm run dev:server
-
-# Start frontend
-npm run dev:web
-
-# Or run both concurrently
-npm run dev
-
-# Health check: http://localhost:4000/api/health → {"status":"ok"}
-```
-
-## Environment Variables
-
-| Variable | App | Default | Purpose |
-|----------|-----|---------|---------|
-| `NODE_ENV` | `apps/server` | `development` | Runtime mode |
-| `PORT` | `apps/server` | `4000` | HTTP port |
-| `CORS_ORIGIN` | `apps/server` | `http://localhost:3000` | Allowed frontend origin |
-| `NEXT_PUBLIC_API_URL` | `apps/web` | `http://localhost:4000` | API base URL |
-| `JWT_SECRET` | `apps/server` | (required) | JWT signing secret |
-| `JWT_EXPIRES_IN` | `apps/server` | `1d` | JWT expiration time |
-| `ADMIN_EMAIL` | `apps/server` | (required) | Admin user email |
-| `ADMIN_PASSWORD` | `apps/server` | (required) | Admin user password |
-
-## Key Version Choices
-
-- **Express `^4.21.2`**: Mature TypeScript types and predictable middleware behavior
-- **Zod `^3.24.2`**: Validates at startup, fails fast with clear messages
-- **Prisma 7.10.1**: ORM with Neon PostgreSQL driver
-- **Node built-in test runner**: Tests `GET /api/health` over real HTTP
-
-## Development Scripts
+## Available Scripts
 
 | Command | Description |
-|---------|-------------|
-| `npm run dev` | Run web and server concurrently |
+| --- | --- |
+| `npm run dev` | Run `web` and `server` concurrently |
 | `npm run dev:web` | Run Next.js frontend only |
-| `npm run dev:server` | Run Express backend only |
-| `npm run build` | Build shared, then server, then web |
-| `npm run typecheck` | Run TypeScript across all workspaces |
-| `npm run lint` | Run ESLint |
-| `npm run format` | Format with Prettier |
-| `npm test` | Run backend tests |
+| `npm run dev:server` | Run Express + WebSocket backend only |
+| `npm run build` | Build `shared`, `server`, and `web` |
+| `npm run typecheck` | TypeScript check across all workspaces |
+| `npm run lint` | Run ESLint across the repository |
+| `npm run format` / `format:check` | Format / check code style with Prettier |
+| `npm test` | Run backend tests (`node:test`) |
+| `npm run seed` | Run idempotent database seed script |
 
+## Key API Endpoints
 
-## Manual API Testing Instructions
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | Returns `{"status":"ok"}` |
+| `POST` | `/api/auth/signup` / `/login` | Public | Register (`FAN`) or login |
+| `GET` | `/api/auth/me` | JWT | Current user profile |
+| `GET` | `/api/matches` | Public | Paginated match list |
+| `GET` | `/api/matches/:id` | Public | Match details |
+| `GET` | `/api/matches/:id/scorecard` | Public | Innings summary, `CRR`, `RRR`, `batters`, `bowlers` |
+| `GET` | `/api/matches/:matchId/balls` | Public | Paginated ball history |
+| `POST` | `/api/matches/:id/predictions` | JWT | Submit over prediction (row-locked) |
+| `GET` | `/api/matches/:id/predictions/me` | JWT | Current user's predictions |
+| `GET` | `/api/matches/:id/leaderboard` | Public | Paginated match leaderboard |
+| `GET` / `POST` | `/api/matches/:id/chat` | Public / JWT | Read or post AI-moderated chat |
+| `GET` | `/api/matches/:id/commentary` | Public | Ball-by-ball commentary |
+| `POST` | `/api/matches/:id/ask` | JWT | Grounded Ask the Match Q&A |
+| `GET` | `/api/matches/:id/summary` | Public | In-progress / completed innings summary |
+| `GET` | `/api/admin/overview` | `ADMIN` | System counts, simulator status, WS clients |
+| `GET` | `/api/admin/users` | `ADMIN` | List registered users |
+| `GET` | `/api/admin/moderation` | `ADMIN` | Recent chat moderation log |
+| `POST` | `/api/admin/matches` | `ADMIN` | Create a new match fixture |
+| `POST` | `/api/admin/simulator/start` / `/stop` | `ADMIN` | Control the ball simulator |
 
-```bash
-# Health check
-curl http://localhost:4000/api/health
+## Testing & Load Testing
 
-# Auth signup (creates FAN user)
-curl -X POST http://localhost:4000/api/auth/signup \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Test Fan","email":"fan@example.com","password":"StrongPassword123!"}'
-
-# Auth login
-curl -X POST http://localhost:4000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"fan@example.com","password":"StrongPassword123!"}'
-
-# Get auth token from login response, then:
-# Protected endpoint with Bearer token
-TOKEN="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-curl http://localhost:4000/api/auth/me -H "Authorization: Bearer $TOKEN"
-
-# List matches
-curl http://localhost:4000/api/matches
-
-# Match detail
-curl http://localhost:4000/api/matches/(demo-match-uuid)
-
-# Ball history
-curl "http://localhost:4000/api/matches/(demo-match-uuid)/balls?since=0&limit=10"
-
-# Scorecard
-curl http://localhost:4000/api/matches/(demo-match-uuid)/scorecard
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+node apps/server/scripts/load-test.mjs 50 demo 4000
 ```
+
+See [TESTING.md](./TESTING.md), [ARCHITECTURE.md](./ARCHITECTURE.md), and [AI_USAGE.md](./AI_USAGE.md) for details.
+
+## Deployment Notes
+
+- **Frontend (`apps/web`):** Deploy to Vercel with `NEXT_PUBLIC_API_URL` pointing to your backend.
+- **Backend (`apps/server`):** Deploy to a persistent Node.js host that supports WebSockets and long-running processes (do **not** deploy the always-on simulator to serverless functions).
+- **Database:** Existing Neon PostgreSQL instance. Apply migrations with `npx prisma migrate deploy --config=apps/server/prisma7.config.ts`.
