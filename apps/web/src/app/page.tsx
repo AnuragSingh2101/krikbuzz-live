@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { MatchSummary } from "@krikbuzz/shared";
 import { MapPin, MessageSquare, Radio, Sparkles, Trophy } from "lucide-react";
+import { HeroAuthCta } from "@/components/HeroAuthCta";
 
 const DEMO_MATCH: MatchSummary = {
   id: "demo-ind-aus-t20",
@@ -50,12 +51,7 @@ export default function HomePage() {
             >
               Open Live Matches
             </Link>
-            <Link
-              href="/login"
-              className="inline-flex min-h-[44px] items-center rounded-[6px] border border-border-control px-5 text-sm font-medium text-text-primary transition-colors duration-[160ms] hover:bg-bg-elevated"
-            >
-              Sign In
-            </Link>
+            <HeroAuthCta />
           </div>
         </div>
 

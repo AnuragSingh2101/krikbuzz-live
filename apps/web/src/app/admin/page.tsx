@@ -55,6 +55,11 @@ export default function AdminPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [newTitle, setNewTitle] = useState("");
+  const [newTeamA, setNewTeamA] = useState("");
+  const [newTeamB, setNewTeamB] = useState("");
+  const [newVenue, setNewVenue] = useState("");
+  const [createMsg, setCreateMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setToken(localStorage.getItem("krikbuzz_token"));
@@ -113,6 +118,60 @@ export default function AdminPage() {
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  // Auto-refresh counters every 3s while the simulator is running.
+  useEffect(() => {
+    if (!overview?.simulator.running || !token) return;
+    const id = setInterval(() => {
+      void fetch(`${env.NEXT_PUBLIC_API_URL}/api/admin/overview`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((r) => (r.ok ? (r.json() as Promise<AdminOverview>) : null))
+        .then((data) => {
+          if (data) setOverview(data);
+        })
+        .catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(id);
+  }, [overview?.simulator.running, token]);
+
+  const handleCreateMatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !newTitle.trim() || !newTeamA.trim() || !newTeamB.trim()) return;
+    setIsBusy(true);
+    setError(null);
+    setCreateMsg(null);
+    try {
+      const res = await fetch(`${env.NEXT_PUBLIC_API_URL}/api/admin/matches`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title: newTitle.trim(),
+          teamA: newTeamA.trim(),
+          teamB: newTeamB.trim(),
+          venue: newVenue.trim() || undefined,
+          status: "scheduled",
+        }),
+      });
+      const body = (await res.json()) as { match?: MatchOption; error?: string };
+      if (!res.ok || !body.match) {
+        setError(body.error ?? "Failed to create match");
+      } else {
+        setCreateMsg(`Created "${body.match.title}"`);
+        setNewTitle("");
+        setNewTeamA("");
+        setNewTeamB("");
+        setNewVenue("");
+        setSelectedMatchId(body.match.id);
+        await loadAll();
+      }
+    } finally {
+      setIsBusy(false);
+    }
+  };
 
   const handleStart = async () => {
     if (!token || !selectedMatchId) return;
@@ -269,6 +328,49 @@ export default function AdminPage() {
                 </button>
               </div>
             </div>
+          </section>
+
+          <section className="rounded-[10px] border border-border-strong bg-bg-secondary p-5">
+            <h2 className="mb-3 font-display text-lg font-bold text-text-primary">
+              Create New Match Fixture
+            </h2>
+            <form
+              onSubmit={(e) => void handleCreateMatch(e)}
+              className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+            >
+              <input
+                type="text"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Match title (e.g. ENG vs SA T20)"
+                required
+                className="min-h-[44px] rounded-[6px] border border-border-control bg-bg-primary px-3 text-sm text-text-primary placeholder:text-text-muted lg:col-span-2"
+              />
+              <input
+                type="text"
+                value={newTeamA}
+                onChange={(e) => setNewTeamA(e.target.value)}
+                placeholder="Team A"
+                required
+                className="min-h-[44px] rounded-[6px] border border-border-control bg-bg-primary px-3 text-sm text-text-primary placeholder:text-text-muted"
+              />
+              <input
+                type="text"
+                value={newTeamB}
+                onChange={(e) => setNewTeamB(e.target.value)}
+                placeholder="Team B"
+                required
+                className="min-h-[44px] rounded-[6px] border border-border-control bg-bg-primary px-3 text-sm text-text-primary placeholder:text-text-muted"
+              />
+              <button
+                type="submit"
+                disabled={isBusy}
+                className="min-h-[44px] rounded-[6px] bg-accent px-4 text-xs font-semibold text-bg-primary hover:bg-accent-pressed disabled:opacity-50"
+              >
+                Create Match
+              </button>
+            </form>
+            {createMsg && <p className="mt-2 text-xs text-success">{createMsg}</p>}
           </section>
 
           <div className="grid gap-6 lg:grid-cols-2">
