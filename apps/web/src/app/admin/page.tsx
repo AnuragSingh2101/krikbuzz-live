@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2, Play, RefreshCw, Shield, Square } from "lucide-react";
 import { env } from "@/lib/env";
 
@@ -46,6 +47,7 @@ interface MatchOption {
 }
 
 export default function AdminPage() {
+  const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -62,8 +64,34 @@ export default function AdminPage() {
   const [createMsg, setCreateMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    setToken(localStorage.getItem("krikbuzz_token"));
-  }, []);
+    const syncAuth = () => {
+      const nextToken = localStorage.getItem("krikbuzz_token");
+      const rawUser = localStorage.getItem("krikbuzz_user");
+      let role: string | undefined;
+      try {
+        role = rawUser ? (JSON.parse(rawUser) as { role?: string }).role : undefined;
+      } catch {
+        role = undefined;
+      }
+
+      if (!nextToken || role !== "ADMIN") {
+        setToken(null);
+        setOverview(null);
+        setUsers([]);
+        setMessages([]);
+        setMatches([]);
+        if (!nextToken) {
+          router.replace("/login");
+        }
+        return;
+      }
+      setToken(nextToken);
+    };
+
+    syncAuth();
+    window.addEventListener("krikbuzz-auth-change", syncAuth);
+    return () => window.removeEventListener("krikbuzz-auth-change", syncAuth);
+  }, [router]);
 
   const loadAll = useCallback(async () => {
     if (!token) {
