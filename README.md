@@ -166,6 +166,24 @@ node apps/server/scripts/load-test.mjs 50 demo 4000
 
 See [TESTING.md](./TESTING.md), [ARCHITECTURE.md](./ARCHITECTURE.md), and [AI_USAGE.md](./AI_USAGE.md) for details.
 
+## Feature Status
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Auth & Roles (`FAN` / `ADMIN`) | Complete | `bcrypt`, JWT, rate-limited `/signup` & `/login`, `/admin` dashboard |
+| Live Feed & Scorecard | Complete | Sequenced `Ball` rows, `CRR`/`RRR`, `Batters` & `Bowlers` tables |
+| WebSocket & Replay | Complete | `/ws?matchId=&since=&token=`, 30s heartbeat, 1 MB backpressure |
+| Predictions & Leaderboard | Complete | `SELECT ... FOR UPDATE` lock, idempotent `10`/`3`/`0` scoring |
+| Fan Chat & AI Moderation | Complete | 5 msgs / 10s rate limit, Gemini moderation (fails closed `503`) |
+| Gemini AI Features | Complete | `@google/genai` commentary, grounded Ask the Match, 3-highlight summary |
+| Redis Pub/Sub (`G1`) | Complete | `RedisEventBus` (`ioredis`) via `REDIS_URL`, in-memory fallback locally |
+| Bonus (`B2`, `B3`) | Complete | PWA manifest + service worker, Voice Ask the Match |
+
+## Test Logins
+
+- **Fan account:** Register any new fan at `/login` (Sign Up tab).
+- **Admin account:** Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `apps/server/.env` and run `npm run seed` (never commit real credentials).
+
 ## Deployment Notes
 
 - **Frontend (`apps/web`):** Deploy to Vercel with `NEXT_PUBLIC_API_URL` pointing to your backend.

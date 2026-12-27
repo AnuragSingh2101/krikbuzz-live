@@ -119,21 +119,25 @@ export async function generateInningsSummary(
   stats: InningsStatsContext
 ): Promise<string> {
   const phaseLabel = stats.inProgress ? "In-progress summary" : "Completed innings summary";
+  const highlights = [
+    `1. Score & Tempo: ${stats.totalRuns}/${stats.totalWickets} in ${stats.overs} overs (RR ${stats.runRate}).`,
+    `2. Boundary Count: ${stats.fours} fours and ${stats.sixes} sixes.`,
+    stats.topScorer
+      ? `3. Top Scorer: ${stats.topScorer}.`
+      : `3. Wickets: ${stats.totalWickets} wicket(s) fallen.`,
+  ];
+
   const deterministicFallback = [
     `${phaseLabel}: ${stats.matchTitle} (Innings ${stats.innings}).`,
-    `Score: ${stats.totalRuns}/${stats.totalWickets} in ${stats.overs} overs (RR: ${stats.runRate}).`,
-    `Boundaries: ${stats.fours} fours, ${stats.sixes} sixes.`,
-    stats.topScorer ? `Top scorer: ${stats.topScorer}.` : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+    ...highlights,
+  ].join(" ");
 
   if (!isEnabled("AI_SUMMARY_ENABLED") || !process.env.GEMINI_API_KEY) {
     return deterministicFallback;
   }
 
   const prompt = [
-    "Write a concise 2-sentence cricket innings summary using ONLY these facts.",
+    "Write a concise cricket innings summary followed by 3 bulleted highlights using ONLY these facts.",
     "Do not invent any player names, statistics, or events not listed.",
     `Status: ${phaseLabel}`,
     `Match: ${stats.matchTitle} (${stats.teamA} vs ${stats.teamB})`,
@@ -146,7 +150,7 @@ export async function generateInningsSummary(
   ].join("\n");
 
   try {
-    const result = await callGemini(prompt, 0.2, 160);
+    const result = await callGemini(prompt, 0.2, 200);
     return result.trim() || deterministicFallback;
   } catch {
     return deterministicFallback;

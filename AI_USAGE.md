@@ -6,7 +6,7 @@
 - **API Key:** `GEMINI_API_KEY` (stored only in `apps/server/.env`; never exposed to the frontend)
 - **Feature Flags:** `AI_MODERATION_ENABLED`, `AI_COMMENTARY_ENABLED`, `AI_QA_ENABLED`, `AI_SUMMARY_ENABLED`
 
-## Where AI Is Used
+## Where AI Is Used 
 1. **Chat Moderation (`apps/server/src/utils/moderation.ts`)**
    - Classifies fan chat messages inside `<message>` tags as `allowed` or rejected.
    - Allows harmless cricket banter; rejects harassment, hate speech, threats, severe toxicity, and spam.

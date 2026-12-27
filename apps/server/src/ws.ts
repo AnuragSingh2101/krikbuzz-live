@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { WebSocketServer, WebSocket } from "ws";
 import { prisma } from "./db.js";
 import { env } from "./env.js";
+import { getEventBus } from "./pubsub.js";
 
 export interface PredictionScoredEvent {
   type: "prediction_scored";
@@ -46,13 +47,41 @@ type OutgoingEvent = PredictionScoredEvent | BallEvent | ChatMessageEvent | Comm
 
 let wss: WebSocketServer | null = null;
 let heartbeatTimer: NodeJS.Timeout | null = null;
+let unsubscribeBus: (() => void) | null = null;
+const WS_BUS_CHANNEL = "krikbuzz:ws";
 const clientsByMatch = new Map<string, Set<WebSocket>>();
 const MAX_OUTBOUND_BUFFER_BYTES = 1_000_000; // 1 MB backpressure cap
+
+function deliverToLocalClients(matchId: string, serialized: string): void {
+  const clients = clientsByMatch.get(matchId);
+  if (!clients || clients.size === 0) return;
+
+  for (const client of clients) {
+    if (
+      client.readyState === WebSocket.OPEN &&
+      client.bufferedAmount <= MAX_OUTBOUND_BUFFER_BYTES
+    ) {
+      client.send(serialized);
+    }
+  }
+}
 
 export function attachWebSocketServer(server: HttpServer): WebSocketServer {
   if (wss) return wss;
 
   wss = new WebSocketServer({ server, path: "/ws" });
+
+  // Subscribe to EventBus so events from any backend instance reach local clients.
+  unsubscribeBus = getEventBus().subscribe(WS_BUS_CHANNEL, (raw) => {
+    try {
+      const parsed = JSON.parse(raw) as { matchId?: string };
+      if (parsed.matchId) {
+        deliverToLocalClients(parsed.matchId, raw);
+      }
+    } catch {
+      // Ignore malformed bus messages.
+    }
+  });
 
   // Ping/pong heartbeat every 30s to clean up dead sockets.
   heartbeatTimer = setInterval(() => {
@@ -137,19 +166,13 @@ export function attachWebSocketServer(server: HttpServer): WebSocketServer {
   return wss;
 }
 
-function broadcast(matchId: string, event: OutgoingEvent): void {
-  const clients = clientsByMatch.get(matchId);
-  if (!clients || clients.size === 0) return;
-
+function broadcast(_matchId: string, event: OutgoingEvent): void {
   const message = JSON.stringify(event);
-  for (const client of clients) {
-    if (
-      client.readyState === WebSocket.OPEN &&
-      client.bufferedAmount <= MAX_OUTBOUND_BUFFER_BYTES
-    ) {
-      client.send(message);
-    }
-  }
+  void getEventBus()
+    .publish(WS_BUS_CHANNEL, message)
+    .catch((err) => {
+      console.warn("EventBus publish failed:", (err as Error).message);
+    });
 }
 
 export function broadcastBall(matchId: string, seq: number, payload: unknown): void {
@@ -204,6 +227,10 @@ export function getConnectedClientCount(): number {
 }
 
 export function closeWebSocketServer(): void {
+  if (unsubscribeBus) {
+    unsubscribeBus();
+    unsubscribeBus = null;
+  }
   if (heartbeatTimer) {
     clearInterval(heartbeatTimer);
     heartbeatTimer = null;
