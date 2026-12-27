@@ -2,6 +2,10 @@
 
 A real-time, mobile-first cricket match centre built as an npm workspaces monorepo (`apps/web`, `apps/server`, `packages/shared`). It combines live ball-by-ball scorecards, WebSocket updates with replay, over predictions with race-condition-safe database locking, a ranked leaderboard, moderated fan chat, an admin dashboard, and Google Gemini AI assistance.
 
+- **Repository:** https://github.com/AnuragSingh2101/krikbuzz-live
+- **Live Frontend:** https://krikbuzz-live-web-five.vercel.app/
+- **Backend API:** https://krikbuzz-live-api-ra9s.onrender.com
+
 ## Key Features
 
 - **Authentication & Roles (`FAN` / `ADMIN`):** `bcrypt` password hashing, JWT Bearer auth, per-IP rate limiting on signup/login (`10 req / min`), and server-side role enforcement (`requireRole`).
@@ -85,7 +89,7 @@ Krikbuzz Live/
    | `JWT_SECRET` | `server` | required | JWT signing secret |
    | `JWT_EXPIRES_IN` | `server` | `1d` | JWT expiry |
    | `GEMINI_API_KEY` | `server` | optional | Google Gemini API key (backend only) |
-   | `GEMINI_MODEL` | `server` | `gemini-1.5-flash` | Gemini model name |
+   | `GEMINI_MODEL` | `server` | `gemini-3.5-flash-lite` | Gemini model name |
    | `AI_MODERATION_ENABLED` | `server` | `true` | Enable Gemini chat moderation |
    | `AI_COMMENTARY_ENABLED` | `server` | `true` | Enable Gemini commentary |
    | `AI_QA_ENABLED` | `server` | `true` | Enable Ask the Match Q&A |
