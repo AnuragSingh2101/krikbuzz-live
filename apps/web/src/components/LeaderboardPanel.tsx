@@ -79,8 +79,15 @@ export function LeaderboardPanel({
         </div>
       ) : isError ? (
         <div className="py-6 text-center text-xs text-text-secondary">
-          <AlertCircle className="mx-auto mb-2 h-5 w-5 text-warning" />
-          Failed to load leaderboard
+          <AlertCircle className="mx-auto mb-2 h-5 w-5 text-warning" aria-hidden="true" />
+          <p>Failed to load leaderboard</p>
+          <button
+            type="button"
+            onClick={() => void loadLeaderboard()}
+            className="mt-3 inline-flex min-h-[36px] items-center rounded-[6px] border border-border-control px-3 text-xs font-medium text-text-primary transition-colors hover:bg-bg-elevated"
+          >
+            Retry
+          </button>
         </div>
       ) : leaderboard.length === 0 ? (
         <p className="py-6 text-center text-xs text-text-muted">
@@ -89,12 +96,13 @@ export function LeaderboardPanel({
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px]">
+            <caption className="sr-only">Match prediction leaderboard</caption>
             <thead>
               <tr className="border-b border-border-subtle text-xs font-medium uppercase tracking-wider text-text-muted">
-                <th className="py-2 pr-2">#</th>
-                <th className="py-2 pr-2">Fan</th>
-                <th className="py-2 pr-2 text-right">Pred</th>
-                <th className="py-2 text-right">Pts</th>
+                <th scope="col" className="py-2 pr-2">#</th>
+                <th scope="col" className="py-2 pr-2">Fan</th>
+                <th scope="col" className="py-2 pr-2 text-right">Pred</th>
+                <th scope="col" className="py-2 text-right">Pts</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">

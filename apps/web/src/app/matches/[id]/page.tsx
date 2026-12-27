@@ -307,14 +307,22 @@ export default function MatchDetailPage() {
 
               {scorecard && scorecard.innings.length > 0 ? (
                 <div className="mt-5 grid gap-6 sm:grid-cols-2">
-                  {scorecard.innings.map((inn) => {
+                  {scorecard.innings.map((inn, idx) => {
                     const overs = `${inn.legalOvers}.${inn.legalBalls % 6}`;
+                    const isCurrentInnings = idx === scorecard.innings.length - 1;
                     return (
-                      <div key={inn.innings}>
+                      <div key={inn.innings} className="min-w-0">
                         <p className="text-xs font-medium uppercase tracking-wider text-text-muted">
                           Innings {inn.innings}
+                          {isCurrentInnings && isLive ? " · Current" : ""}
                         </p>
-                        <p className="mt-1 font-mono text-4xl font-bold tabular-nums text-text-primary sm:text-[56px] sm:leading-none">
+                        <p
+                          className={`mt-1 font-mono font-bold tabular-nums leading-none ${
+                            isCurrentInnings
+                              ? "text-4xl text-text-primary sm:text-[52px]"
+                              : "text-2xl text-text-secondary sm:text-3xl"
+                          }`}
+                        >
                           {inn.totalRuns}/{inn.totalWickets}
                         </p>
                         <p className="mt-2 font-mono text-xs tabular-nums text-text-secondary">
@@ -348,14 +356,28 @@ export default function MatchDetailPage() {
                 </span>
               </div>
               {recentBalls.length > 0 ? (
-                <div className="flex gap-2 overflow-x-auto pb-1">
+                <div
+                  role="list"
+                  aria-label="Recent deliveries"
+                  className="flex gap-2 overflow-x-auto pb-2"
+                >
                   {recentBalls.map((ball, index) => {
                     const badge = formatBallBadge(ball);
                     const isNewest = index === recentBalls.length - 1;
+                    const outcomeText =
+                      ball.wickets > 0 || ball.eventType === "wicket"
+                        ? "Wicket"
+                        : ball.eventType === "wide"
+                          ? "Wide"
+                          : ball.eventType === "no-ball"
+                            ? "No ball"
+                            : `${ball.runs} run${ball.runs === 1 ? "" : "s"}`;
                     return (
                       <span
                         key={ball.id}
-                        title={`Over ${ball.overNumber}.${ball.ballNumber} — ${ball.runs} run(s)`}
+                        role="listitem"
+                        aria-label={`Over ${ball.overNumber}.${ball.ballNumber}: ${outcomeText}`}
+                        title={`Over ${ball.overNumber}.${ball.ballNumber} — ${outcomeText}`}
                         className={`inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full border px-2 font-mono text-xs font-bold tabular-nums ${badge.className} ${
                           isNewest ? "ring-2 ring-accent ring-offset-2 ring-offset-bg-secondary" : ""
                         }`}
@@ -382,15 +404,18 @@ export default function MatchDetailPage() {
                   </h2>
 
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-[13px]">
+                    <table className="w-full min-w-[420px] text-left text-[13px]">
+                      <caption className="sr-only">
+                        Innings {inn.innings} batting scorecard
+                      </caption>
                       <thead>
                         <tr className="border-b border-border-subtle text-xs font-medium uppercase tracking-wider text-text-muted">
-                          <th className="py-2 pr-2">Batter</th>
-                          <th className="py-2 px-2 text-right">R</th>
-                          <th className="py-2 px-2 text-right">B</th>
-                          <th className="py-2 px-2 text-right">4s</th>
-                          <th className="py-2 px-2 text-right">6s</th>
-                          <th className="py-2 pl-2 text-right">SR</th>
+                          <th scope="col" className="py-2 pr-2">Batter</th>
+                          <th scope="col" className="py-2 px-2 text-right">R</th>
+                          <th scope="col" className="py-2 px-2 text-right">B</th>
+                          <th scope="col" className="py-2 px-2 text-right">4s</th>
+                          <th scope="col" className="py-2 px-2 text-right">6s</th>
+                          <th scope="col" className="py-2 pl-2 text-right">SR</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-subtle">
@@ -427,14 +452,17 @@ export default function MatchDetailPage() {
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-[13px]">
+                    <table className="w-full min-w-[380px] text-left text-[13px]">
+                      <caption className="sr-only">
+                        Innings {inn.innings} bowling scorecard
+                      </caption>
                       <thead>
                         <tr className="border-b border-border-subtle text-xs font-medium uppercase tracking-wider text-text-muted">
-                          <th className="py-2 pr-2">Bowler</th>
-                          <th className="py-2 px-2 text-right">O</th>
-                          <th className="py-2 px-2 text-right">R</th>
-                          <th className="py-2 px-2 text-right">W</th>
-                          <th className="py-2 pl-2 text-right">ECON</th>
+                          <th scope="col" className="py-2 pr-2">Bowler</th>
+                          <th scope="col" className="py-2 px-2 text-right">O</th>
+                          <th scope="col" className="py-2 px-2 text-right">R</th>
+                          <th scope="col" className="py-2 px-2 text-right">W</th>
+                          <th scope="col" className="py-2 pl-2 text-right">ECON</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border-subtle">

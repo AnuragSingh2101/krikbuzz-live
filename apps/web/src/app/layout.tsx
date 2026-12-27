@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Manrope } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -27,11 +27,27 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#090B0A",
+};
+
 export const metadata: Metadata = {
-  title: "Krikbuzz Live — Cricket Match Centre",
+  title: {
+    default: "Krikbuzz Live — Cricket Match Centre",
+    template: "%s | Krikbuzz Live",
+  },
   description:
     "Real-time cricket scores, ball-by-ball commentary, over predictions, leaderboard, and fan chat.",
   manifest: "/manifest.json",
+  openGraph: {
+    title: "Krikbuzz Live — Cricket Match Centre",
+    description:
+      "Real-time cricket scores, ball-by-ball commentary, over predictions, leaderboard, and fan chat.",
+    type: "website",
+    siteName: "Krikbuzz Live",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -45,18 +61,24 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         suppressHydrationWarning
         className="min-h-screen bg-bg-primary font-sans text-text-primary antialiased"
       >
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[6px] focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-bg-primary"
+        >
+          Skip to main content
+        </a>
         <header className="sticky top-0 z-20 border-b border-border-subtle bg-bg-primary">
           <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-4 sm:h-16 sm:px-6 lg:px-10">
             <Link href="/" className="flex shrink-0 items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-[6px] bg-accent/15 text-accent">
-                <Activity className="h-4 w-4" />
+                <Activity className="h-4 w-4" aria-hidden="true" />
               </span>
               <span className="font-display text-sm font-extrabold tracking-tight text-text-primary sm:text-base">
                 Krikbuzz <span className="text-accent">Live</span>
               </span>
             </Link>
 
-            <nav className="flex items-center gap-3 text-[13px] sm:gap-5">
+            <nav aria-label="Primary navigation" className="flex items-center gap-3 text-[13px] sm:gap-5">
               <Link
                 href="/"
                 className="inline-flex min-h-[44px] items-center font-medium text-text-secondary transition-colors duration-[160ms] hover:text-text-primary"
@@ -74,7 +96,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto min-h-[calc(100vh-8rem)] max-w-[1440px] px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
+        <main
+          id="main-content"
+          className="mx-auto min-h-[calc(100vh-8rem)] max-w-[1440px] px-4 py-8 sm:px-6 sm:py-10 lg:px-10"
+        >
           {children}
         </main>
 
