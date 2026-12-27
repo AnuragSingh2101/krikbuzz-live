@@ -1,7 +1,15 @@
 "use client";
 
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Loader2, MessageSquare, Send, ShieldAlert, Wifi } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowDown,
+  Loader2,
+  MessageSquare,
+  Send,
+  ShieldAlert,
+  Wifi,
+} from "lucide-react";
 import { env } from "@/lib/env";
 
 const MAX_MESSAGE_LENGTH = 500;
@@ -17,6 +25,7 @@ interface ChatMessageItem {
 interface ChatPanelProps {
   matchId: string;
   authToken?: string;
+  currentUserId?: string;
   refreshKey?: number;
 }
 
@@ -27,17 +36,39 @@ function mergeUnique(existing: ChatMessageItem[], incoming: ChatMessageItem): Ch
   return [...existing, incoming];
 }
 
-export function ChatPanel({ matchId, authToken, refreshKey = 0 }: ChatPanelProps) {
+export function ChatPanel({ matchId, authToken, currentUserId, refreshKey = 0 }: ChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [text, setText] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [feedback, setFeedback] = useState<{
     kind: "error" | "moderation" | "rate_limit";
     text: string;
   } | null>(null);
-  const listEndRef = useRef<HTMLDivElement>(null);
+
+  const listContainerRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
+
+  const handleScroll = () => {
+    const el = listContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distanceFromBottom < 60;
+    isNearBottomRef.current = nearBottom;
+    if (nearBottom && unreadCount > 0) {
+      setUnreadCount(0);
+    }
+  };
+
+  const scrollToBottom = () => {
+    const el = listContainerRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    isNearBottomRef.current = true;
+    setUnreadCount(0);
+  };
 
   const loadMessages = useCallback(async () => {
     setIsLoading(true);
@@ -78,7 +109,13 @@ export function ChatPanel({ matchId, authToken, refreshKey = 0 }: ChatPanelProps
         };
         if (data.type === "chat_message" && data.message) {
           const incoming = data.message;
-          setMessages((prev) => mergeUnique(prev, incoming));
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === incoming.id)) return prev;
+            if (!isNearBottomRef.current) {
+              setUnreadCount((c) => c + 1);
+            }
+            return [...prev, incoming];
+          });
         }
       } catch {
         // Ignore malformed frames.
@@ -91,7 +128,12 @@ export function ChatPanel({ matchId, authToken, refreshKey = 0 }: ChatPanelProps
   }, [matchId]);
 
   useEffect(() => {
-    listEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (isNearBottomRef.current) {
+      const el = listContainerRef.current;
+      if (el) {
+        el.scrollTop = el.scrollHeight;
+      }
+    }
   }, [messages.length]);
 
   const sendMessage = async () => {
@@ -152,6 +194,7 @@ export function ChatPanel({ matchId, authToken, refreshKey = 0 }: ChatPanelProps
 
       if (body.message) {
         const approved = body.message;
+        isNearBottomRef.current = true;
         setMessages((prev) => mergeUnique(prev, approved));
       }
       setText("");
@@ -172,9 +215,9 @@ export function ChatPanel({ matchId, authToken, refreshKey = 0 }: ChatPanelProps
   return (
     <section
       aria-label="Fan Chat"
-      className="flex flex-col rounded-[10px] border border-border-strong bg-bg-secondary p-5"
+      className="flex h-[420px] flex-col rounded-[10px] border border-border-strong bg-bg-secondary p-5"
     >
-      <div className="mb-3 flex items-center justify-between border-b border-border-subtle pb-3">
+      <div className="mb-3 flex shrink-0 items-center justify-between border-b border-border-subtle pb-3">
         <h2 className="flex items-center gap-2 font-display text-lg font-bold text-text-primary">
           <MessageSquare className="h-4 w-4 text-accent" />
           Fan Chat
@@ -192,7 +235,7 @@ export function ChatPanel({ matchId, authToken, refreshKey = 0 }: ChatPanelProps
       {feedback && (
         <div
           role="alert"
-          className={`mb-3 flex items-start gap-2 rounded-[6px] border px-3 py-2 text-xs ${
+          className={`mb-2 flex shrink-0 items-start gap-2 rounded-[6px] border px-3 py-2 text-xs ${
             feedback.kind === "moderation"
               ? "border-live/40 bg-live/10 text-live"
               : "border-warning/40 bg-warning/10 text-warning"
@@ -203,35 +246,64 @@ export function ChatPanel({ matchId, authToken, refreshKey = 0 }: ChatPanelProps
           ) : (
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           )}
-          <span>{feedback.text}</span>
+          <span className="break-words">{feedback.text}</span>
         </div>
       )}
 
-      <div className="mb-3 max-h-64 flex-1 divide-y divide-border-subtle overflow-y-auto pr-1">
-        {isLoading && messages.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-6 text-xs text-text-secondary">
-            <Loader2 className="h-4 w-4 animate-spin text-accent" />
-            Loading chat…
-          </div>
-        ) : messages.length === 0 ? (
-          <p className="py-6 text-center text-xs text-text-muted">No messages yet.</p>
-        ) : (
-          messages.map((msg) => (
-            <div key={msg.id} className="py-2.5 text-[13px]">
-              <div className="flex items-baseline justify-between gap-2 text-xs">
-                <span className="font-semibold text-accent">{msg.name || "Fan"}</span>
-                <span className="font-mono tabular-nums text-text-muted">
-                  {new Date(msg.createdAt).toLocaleTimeString()}
-                </span>
-              </div>
-              <p className="mt-0.5 whitespace-pre-wrap break-words text-text-primary">{msg.text}</p>
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={listContainerRef}
+          onScroll={handleScroll}
+          className="h-full divide-y divide-border-subtle overflow-y-auto pr-1"
+        >
+          {isLoading && messages.length === 0 ? (
+            <div className="flex h-full items-center justify-center gap-2 text-xs text-text-secondary">
+              <Loader2 className="h-4 w-4 animate-spin text-accent" />
+              Loading chat…
             </div>
-          ))
+          ) : messages.length === 0 ? (
+            <p className="flex h-full items-center justify-center text-xs text-text-muted">
+              No messages yet.
+            </p>
+          ) : (
+            messages.map((msg) => {
+              const isMine = currentUserId !== undefined && msg.userId === currentUserId;
+              return (
+                <div
+                  key={msg.id}
+                  className={`py-2.5 text-[13px] ${isMine ? "bg-accent/5 px-2 rounded-[6px]" : ""}`}
+                >
+                  <div className="flex items-baseline justify-between gap-2 text-xs">
+                    <span className="font-semibold text-accent">
+                      {msg.name || "Fan"}
+                      {isMine ? " (You)" : ""}
+                    </span>
+                    <span className="font-mono tabular-nums text-text-muted">
+                      {new Date(msg.createdAt).toLocaleTimeString()}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 whitespace-pre-wrap break-words text-text-primary">
+                    {msg.text}
+                  </p>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {unreadCount > 0 && (
+          <button
+            type="button"
+            onClick={scrollToBottom}
+            className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-bg-primary shadow-md transition-colors duration-[160ms] hover:bg-accent-pressed"
+          >
+            <ArrowDown className="h-3 w-3" />
+            {unreadCount} new
+          </button>
         )}
-        <div ref={listEndRef} />
       </div>
 
-      <div className="space-y-1.5 border-t border-border-subtle pt-3">
+      <div className="mt-3 shrink-0 space-y-1.5 border-t border-border-subtle pt-3">
         <div className="flex items-end gap-2">
           <textarea
             rows={2}
@@ -259,7 +331,7 @@ export function ChatPanel({ matchId, authToken, refreshKey = 0 }: ChatPanelProps
           </button>
         </div>
         <div className="flex items-center justify-between text-xs text-text-muted">
-          <span>AI-moderated · 5/10s</span>
+          <span>Moderated · 5/10s</span>
           <span className="font-mono tabular-nums">
             {text.length}/{MAX_MESSAGE_LENGTH}
           </span>

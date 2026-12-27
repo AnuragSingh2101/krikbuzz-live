@@ -479,7 +479,12 @@ export default function MatchDetailPage() {
               onSubmitted={() => setRefreshKey((k) => k + 1)}
             />
             <AiAssistantPanel matchId={match.id} authToken={authToken} />
-            <ChatPanel matchId={match.id} authToken={authToken} refreshKey={refreshKey} />
+            <ChatPanel
+              matchId={match.id}
+              authToken={authToken}
+              currentUserId={currentUserId}
+              refreshKey={refreshKey}
+            />
             <LeaderboardPanel
               matchId={match.id}
               currentUserId={currentUserId}

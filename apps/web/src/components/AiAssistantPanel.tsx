@@ -166,8 +166,8 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
   };
 
   return (
-    <section className="flex flex-col rounded-[10px] border border-border-strong bg-bg-secondary p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
+    <section className="flex h-[420px] flex-col rounded-[10px] border border-border-strong bg-bg-secondary p-5">
+      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
         <h2 className="flex items-center gap-2 font-display text-lg font-bold text-text-primary">
           <Sparkles className="h-4 w-4 text-accent" />
           AI Assistant
@@ -211,8 +211,8 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
       )}
 
       {tab === "commentary" && (
-        <div className="max-h-64 divide-y divide-border-subtle overflow-y-auto pr-1">
-          {isLoadingComm ? (
+        <div className="min-h-0 flex-1 divide-y divide-border-subtle overflow-y-auto pr-1">
+          {isLoadingComm && commentaries.length === 0 ? (
             <div className="flex items-center justify-center gap-2 py-6 text-xs text-text-secondary">
               <Loader2 className="h-4 w-4 animate-spin text-accent" />
               Loading commentary…
@@ -234,8 +234,8 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
       )}
 
       {tab === "ask" && (
-        <div className="flex flex-1 flex-col justify-between gap-4">
-          <div className="space-y-3">
+        <div className="flex min-h-0 flex-1 flex-col justify-between gap-3">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
             <div className="flex flex-wrap gap-1.5">
               {SUGGESTED_QUESTIONS.map((q) => (
                 <button
@@ -303,8 +303,8 @@ export function AiAssistantPanel({ matchId, authToken }: AiAssistantPanelProps) 
       )}
 
       {tab === "summary" && (
-        <div>
-          {isLoadingSummary ? (
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          {isLoadingSummary && !summary ? (
             <div className="flex items-center justify-center gap-2 py-6 text-xs text-text-secondary">
               <Loader2 className="h-4 w-4 animate-spin text-accent" />
               Generating summary…
