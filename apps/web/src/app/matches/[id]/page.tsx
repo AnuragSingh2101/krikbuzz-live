@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowLeft, Loader2, MapPin, RefreshCw, Wifi } from "lucide-react";
 import { AiAssistantPanel } from "@/components/AiAssistantPanel";
 import { ChatPanel } from "@/components/ChatPanel";
@@ -102,11 +102,13 @@ export default function MatchDetailPage() {
   const [scorecard, setScorecard] = useState<ScorecardResponse | null>(null);
   const [recentBalls, setRecentBalls] = useState<BallItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [wsConnected, setWsConnected] = useState(false);
   const [authToken, setAuthToken] = useState<string | undefined>(undefined);
   const [currentUserId, setCurrentUserId] = useState<string | undefined>(undefined);
+  const requestSeqRef = useRef(0);
 
   useEffect(() => {
     const syncAuth = () => {
@@ -126,41 +128,63 @@ export default function MatchDetailPage() {
     return () => window.removeEventListener("krikbuzz-auth-change", syncAuth);
   }, []);
 
-  const loadData = useCallback(async () => {
-    if (!matchId) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const matchRes = await fetch(`${env.NEXT_PUBLIC_API_URL}/api/matches/${matchId}`);
-      if (!matchRes.ok) {
-        throw new Error(`Match not found (${matchRes.status})`);
-      }
-      const matchData = (await matchRes.json()) as MatchDetail;
-      setMatch(matchData);
+  const loadData = useCallback(
+    async (silent = false) => {
+      if (!matchId) return;
+      const reqId = ++requestSeqRef.current;
 
-      const [scRes, ballsRes] = await Promise.all([
-        fetch(`${env.NEXT_PUBLIC_API_URL}/api/matches/${matchId}/scorecard`),
-        fetch(`${env.NEXT_PUBLIC_API_URL}/api/matches/${matchId}/balls?since=0&limit=100`),
-      ]);
-
-      if (scRes.ok) {
-        const scData = (await scRes.json()) as ScorecardResponse;
-        setScorecard(scData);
+      if (silent) {
+        setIsRefreshing(true);
       } else {
-        setScorecard(null);
+        setIsLoading(true);
+        setError(null);
       }
 
-      if (ballsRes.ok) {
-        const ballsData = (await ballsRes.json()) as { balls?: BallItem[] };
-        const allBalls = Array.isArray(ballsData.balls) ? ballsData.balls : [];
-        setRecentBalls(allBalls.slice(-18));
+      try {
+        const matchRes = await fetch(`${env.NEXT_PUBLIC_API_URL}/api/matches/${matchId}`);
+        if (!matchRes.ok) {
+          throw new Error(`Match not found (${matchRes.status})`);
+        }
+        const matchData = (await matchRes.json()) as MatchDetail;
+
+        const [scRes, ballsRes] = await Promise.all([
+          fetch(`${env.NEXT_PUBLIC_API_URL}/api/matches/${matchId}/scorecard`),
+          fetch(`${env.NEXT_PUBLIC_API_URL}/api/matches/${matchId}/balls?since=0&limit=100`),
+        ]);
+
+        // Discard stale out-of-order responses.
+        if (reqId !== requestSeqRef.current) return;
+
+        setMatch(matchData);
+
+        if (scRes.ok) {
+          const scData = (await scRes.json()) as ScorecardResponse;
+          setScorecard(scData);
+        }
+
+        if (ballsRes.ok) {
+          const ballsData = (await ballsRes.json()) as { balls?: BallItem[] };
+          const allBalls = Array.isArray(ballsData.balls) ? ballsData.balls : [];
+          setRecentBalls(allBalls.slice(-18));
+        }
+      } catch (err) {
+        if (reqId !== requestSeqRef.current) return;
+        // Preserve last known match state on transient background errors.
+        if (!silent) {
+          setError(err instanceof Error ? err.message : "Failed to load match");
+        }
+      } finally {
+        if (reqId === requestSeqRef.current) {
+          if (silent) {
+            setIsRefreshing(false);
+          } else {
+            setIsLoading(false);
+          }
+        }
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load match");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [matchId]);
+    },
+    [matchId]
+  );
 
   useEffect(() => {
     void loadData();
@@ -182,7 +206,7 @@ export default function MatchDetailPage() {
           data.type === "prediction_scored" ||
           data.type === "commentary"
         ) {
-          void loadData();
+          void loadData(true);
           setRefreshKey((k) => k + 1);
         }
       } catch {
@@ -223,26 +247,26 @@ export default function MatchDetailPage() {
           <button
             type="button"
             onClick={() => {
-              void loadData();
+              void loadData(Boolean(match));
               setRefreshKey((k) => k + 1);
             }}
-            disabled={isLoading}
+            disabled={isRefreshing}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-[6px] border border-border-control px-3 text-xs font-medium text-text-primary transition-colors duration-[160ms] hover:bg-bg-elevated disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
             Refresh
           </button>
         </div>
       </div>
 
-      {isLoading && (
+      {isLoading && !match && (
         <div className="py-12 text-center">
           <Loader2 className="mx-auto mb-3 h-7 w-7 animate-spin text-accent" />
           <p className="text-sm text-text-secondary">Loading match centre…</p>
         </div>
       )}
 
-      {error && !isLoading && (
+      {error && !match && (
         <div className="rounded-[10px] border border-border-strong bg-bg-secondary p-6 text-center">
           <AlertCircle className="mx-auto mb-2 h-6 w-6 text-warning" />
           <p className="text-sm font-medium text-text-primary">Failed to load match</p>
@@ -250,7 +274,7 @@ export default function MatchDetailPage() {
         </div>
       )}
 
-      {match && !isLoading && !error && (
+      {match && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Wide left column: Scoreboard + Ball timeline + Scorecard */}
           <div className="space-y-6">

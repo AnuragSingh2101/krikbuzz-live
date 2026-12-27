@@ -77,23 +77,65 @@ export class Simulator {
     if (!this.running) return;
 
     try {
-      const lastBall = await this.prisma.ball.findFirst({
+      const allBalls = await this.prisma.ball.findMany({
         where: { matchId: this.matchId },
-        orderBy: { seq: "desc" },
-        select: { seq: true, innings: true, overNumber: true, ballNumber: true, wickets: true },
+        orderBy: { seq: "asc" },
+        select: {
+          seq: true,
+          innings: true,
+          overNumber: true,
+          ballNumber: true,
+          runs: true,
+          wickets: true,
+          legalDelivery: true,
+          eventType: true,
+        },
       });
 
+      const lastBall = allBalls[allBalls.length - 1];
       const currentSeq = lastBall?.seq ?? this.lastSeq;
+      let targetInnings = lastBall?.innings ?? 1;
+
+      const inn1Balls = allBalls.filter((b) => b.innings === 1);
+      const inn1Runs = inn1Balls.reduce((s, b) => s + b.runs, 0);
+      const inn1Wickets = inn1Balls.reduce((s, b) => s + (b.wickets > 0 ? 1 : 0), 0);
+      const inn1Legal = inn1Balls.filter((b) => b.legalDelivery).length;
+
+      const inn2Balls = allBalls.filter((b) => b.innings === 2);
+      const inn2Runs = inn2Balls.reduce((s, b) => s + b.runs, 0);
+      const inn2Wickets = inn2Balls.reduce((s, b) => s + (b.wickets > 0 ? 1 : 0), 0);
+      const inn2Legal = inn2Balls.filter((b) => b.legalDelivery).length;
+
+      // Enforce T20 innings completion: 120 legal balls or 10 wickets
+      if (targetInnings === 1 && (inn1Legal >= 120 || inn1Wickets >= 10)) {
+        targetInnings = 2;
+      }
+
+      // Stop simulating if innings 2 is complete or target is chased down
+      if (
+        targetInnings === 2 &&
+        (inn2Legal >= 120 || inn2Wickets >= 10 || (inn1Balls.length > 0 && inn2Runs > inn1Runs))
+      ) {
+        await this.prisma.match.update({
+          where: { id: this.matchId },
+          data: { status: "completed", currentInnings: "2" },
+        });
+        console.log(`Match ${this.matchId} completed — stopping simulator.`);
+        this.stop();
+        return;
+      }
+
+      const startNewInnings = lastBall !== undefined && lastBall.innings !== targetInnings;
       const delivery = generateDelivery(
         currentSeq,
-        lastBall
-          ? {
+        startNewInnings || !lastBall
+          ? { innings: targetInnings, overNumber: 1, ballNumber: 0 }
+          : {
               innings: lastBall.innings,
               overNumber: lastBall.overNumber,
               ballNumber: lastBall.ballNumber,
-              wickets: lastBall.wickets,
+              legalDelivery: lastBall.legalDelivery,
             }
-          : undefined
       );
 
       const saved = await this.prisma.ball.create({
@@ -114,6 +156,13 @@ export class Simulator {
       });
 
       this.lastSeq = saved.seq;
+
+      if (startNewInnings) {
+        await this.prisma.match.update({
+          where: { id: this.matchId },
+          data: { currentInnings: String(targetInnings) },
+        });
+      }
 
       // 1. Broadcast ball immediately
       broadcastBall(this.matchId, saved.seq, saved);
