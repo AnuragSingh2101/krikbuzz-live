@@ -40,8 +40,8 @@ export default function HomePage() {
             Every ball, every call, <span className="text-accent">under one scoreboard.</span>
           </h1>
           <p className="max-w-xl text-[15px] leading-relaxed text-text-secondary sm:text-base">
-            Real-time cricket scores, ball-by-ball commentary, over predictions, moderated fan chat,
-            and Gemini-powered match Q&amp;A built for fast match-day reading.
+            Real-time cricket scores, ball-by-ball commentary, over predictions, fan chat, and
+            match Q&amp;A built for fast match-day reading.
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -117,9 +117,6 @@ export default function HomePage() {
               </p>
             </div>
           </article>
-          <p className="mt-2 text-xs text-text-muted">
-            Static demo preview — open Matches for database-backed live games.
-          </p>
         </div>
       </section>
 
@@ -130,7 +127,7 @@ export default function HomePage() {
             Inside the Match Centre
           </h2>
           <p className="mt-1 text-sm text-text-secondary">
-            Every live feature connected to PostgreSQL, WebSockets, and Gemini AI.
+            Everything you need to follow every ball and compete with fellow fans.
           </p>
         </div>
 
@@ -146,7 +143,7 @@ export default function HomePage() {
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-text-secondary">
               Instant scorecards with tabular numerals, run rates, and a delivery-by-delivery strip
-              updated over WebSockets.
+              updating in real time.
             </p>
           </Link>
 
@@ -156,11 +153,10 @@ export default function HomePage() {
           >
             <Sparkles className="h-5 w-5 text-accent" />
             <h3 className="mt-4 font-display text-lg font-bold text-text-primary">
-              Gemini Ball-by-Ball Commentary
+              Ball-by-Ball Commentary
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-text-secondary">
-              Concise commentary generated asynchronously for each persisted delivery with strict
-              anti-hallucination guardrails.
+              Concise commentary generated for each delivery, grounded strictly in match events.
             </p>
           </Link>
         </div>
@@ -173,8 +169,7 @@ export default function HomePage() {
           >
             <h3 className="font-display text-base font-bold text-text-primary">Over Predictions</h3>
             <p className="mt-1 text-sm text-text-secondary">
-              Pick 0-5, 6-10, or 11+ before the over starts. Database row-locking prevents late
-              submissions.
+              Pick 0-5, 6-10, or 11+ before the over starts and earn points as overs complete.
             </p>
           </Link>
 
@@ -182,9 +177,9 @@ export default function HomePage() {
             href="/matches"
             className="rounded-[10px] border border-border-subtle bg-bg-tertiary p-5 transition-colors duration-[160ms] hover:bg-bg-elevated"
           >
-            <h3 className="font-display text-base font-bold text-text-primary">Ask the Match AI</h3>
+            <h3 className="font-display text-base font-bold text-text-primary">Ask the Match</h3>
             <p className="mt-1 text-sm text-text-secondary">
-              Database-grounded Q&amp;A and innings summaries powered by Google Gemini.
+              Ask questions about the current match and get instant innings summaries.
             </p>
           </Link>
         </div>
@@ -197,8 +192,7 @@ export default function HomePage() {
           >
             <span className="flex items-center gap-3 text-sm font-medium text-text-primary">
               <MessageSquare className="h-4 w-4 text-accent" />
-              Moderated Fan Chat — live messages with Gemini toxicity filtering and 5 msgs/10s rate
-              limit.
+              Fan Chat — live match-day discussion with automated moderation.
             </span>
             <span className="shrink-0 text-xs font-medium text-text-muted">Live →</span>
           </Link>

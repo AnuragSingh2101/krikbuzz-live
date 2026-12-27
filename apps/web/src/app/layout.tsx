@@ -28,9 +28,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Krikbuzz Live — Real-Time Cricket Match Centre",
+  title: "Krikbuzz Live — Cricket Match Centre",
   description:
-    "Editorial real-time cricket match centre with live scores, ball-by-ball commentary, predictions, leaderboard, fan chat, and Gemini AI match assistance.",
+    "Real-time cricket scores, ball-by-ball commentary, over predictions, leaderboard, and fan chat.",
   manifest: "/manifest.json",
 };
 
@@ -80,8 +80,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 
         <footer className="border-t border-border-subtle bg-bg-primary py-6">
           <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-2 px-4 text-xs text-text-muted sm:flex-row sm:px-6 lg:px-10">
-            <p>Krikbuzz Live · Real-Time Cricket Match Centre</p>
-            <p>Next.js · Express · Prisma · Gemini</p>
+            <p>Krikbuzz Live</p>
+            <p>Live Cricket Scores · Predictions · Fan Chat</p>
           </div>
         </footer>
       </body>
