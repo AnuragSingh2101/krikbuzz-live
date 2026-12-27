@@ -72,7 +72,7 @@ export function LeaderboardPanel({
         </span>
       </div>
 
-      {isLoading ? (
+      {isLoading && leaderboard.length === 0 ? (
         <div className="flex h-24 items-center justify-center gap-2 text-sm text-text-secondary">
           <Loader2 className="h-4 w-4 animate-spin text-accent" />
           Loading…

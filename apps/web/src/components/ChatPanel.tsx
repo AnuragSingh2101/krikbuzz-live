@@ -208,7 +208,7 @@ export function ChatPanel({ matchId, authToken, refreshKey = 0 }: ChatPanelProps
       )}
 
       <div className="mb-3 max-h-64 flex-1 divide-y divide-border-subtle overflow-y-auto pr-1">
-        {isLoading ? (
+        {isLoading && messages.length === 0 ? (
           <div className="flex items-center justify-center gap-2 py-6 text-xs text-text-secondary">
             <Loader2 className="h-4 w-4 animate-spin text-accent" />
             Loading chat…

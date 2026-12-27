@@ -107,8 +107,9 @@ export async function askQuestion(
   try {
     const answer = await callGemini(prompt, 0.1, 200);
     return answer.trim() || `Grounded match facts:\n${contextText}`;
-  } catch {
-    return "I'm temporarily unable to process AI questions. Please check the live scorecard.";
+  } catch (err) {
+    console.warn("Gemini Ask the Match failed:", (err as Error).message);
+    return `Live match facts (AI temporarily unavailable):\n${contextText}`;
   }
 }
 
