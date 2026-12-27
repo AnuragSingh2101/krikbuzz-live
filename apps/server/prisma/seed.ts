@@ -136,6 +136,7 @@ async function main() {
   } else {
     console.log(`Match already exists, skipping: ${demoMatch.title}`);
   }
+  console.log(`Demo match ID: ${demoMatch.id}`);
 
   // 2. Ensure sample balls and commentary exist for the demo match
   let createdBalls = 0;
