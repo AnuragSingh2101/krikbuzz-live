@@ -6,6 +6,7 @@
  */
 
 import { GoogleGenAI } from "@google/genai";
+import { getGeminiApiKey, getGeminiModelName } from "./gemini.config.js";
 
 export type ModerationCategory =
   | "safe"
@@ -19,7 +20,7 @@ let cachedClient: GoogleGenAI | null = null;
 let cachedApiKey: string | null = null;
 
 export function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = getGeminiApiKey();
   if (!apiKey) return null;
 
   if (!cachedClient || cachedApiKey !== apiKey) {
@@ -30,7 +31,7 @@ export function getGeminiClient(): GoogleGenAI | null {
 }
 
 export function getGeminiModel(): string {
-  return process.env.GEMINI_MODEL || "gemini-2.0-flash";
+  return getGeminiModelName();
 }
 
 export async function callGemini(

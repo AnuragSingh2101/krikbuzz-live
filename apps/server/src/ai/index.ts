@@ -11,8 +11,11 @@ export {
   type InningsStatsContext,
 } from "./ai-provider.js";
 
-export const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
-export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-1.5-flash";
+import { DEFAULT_GEMINI_MODEL, getGeminiApiKey, getGeminiModelName } from "./gemini.config.js";
+
+export const GEMINI_API_KEY = getGeminiApiKey() ?? "";
+export const GEMINI_MODEL = getGeminiModelName();
+export { DEFAULT_GEMINI_MODEL };
 
 export function isGeminiConfigured(): boolean {
   return Boolean(GEMINI_API_KEY && GEMINI_MODEL);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getGeminiApiKey, getGeminiModelName } from "../ai/gemini.config.js";
 
 export type ModerationCategory =
   | "safe"
@@ -80,8 +81,8 @@ export class GeminiModerationProvider implements ModerationProvider {
       throw new ModerationUnavailableError("AI moderation is disabled");
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+    const apiKey = getGeminiApiKey();
+    const model = getGeminiModelName();
 
     if (!apiKey) {
       throw new ModerationUnavailableError("GEMINI_API_KEY is not configured");
